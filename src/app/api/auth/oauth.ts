@@ -29,10 +29,10 @@ export function toSignin(req: NextRequest, error: "denied" | "expired" | "failed
 
 /**
  * Where to go after signing in, kept while the provider's page is open (owner, 31 Oct 2026: sellers return to their
- * onboarding; 4 Nov 2026: admins return to Admin).
+ * onboarding; 4 Nov 2026: admins return to Admin; 16 Dec 2026: connecting an AI app returns to its Allow page).
  */
 export const NEXT_COOKIE = "rz_next";
-export const nextPath = (v: string | null | undefined) => (v && /^\/(seller|admin)(\/[a-z/-]*)?$/.test(v) ? v : null);
+export const nextPath = (v: string | null | undefined) => (v && /^\/((seller|admin)(\/[a-z/-]*)?|oauth\/continue)$/.test(v) ? v : null);
 /** Keeps ?next= (seller and admin pages only) for after the provider's sign-in. */
 export function keepNext(req: NextRequest, res: NextResponse): void {
   const next = nextPath(req.nextUrl.searchParams.get("next"));

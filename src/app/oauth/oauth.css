@@ -1,0 +1,12 @@
+/* Connect an AI App (owner, 16 Dec 2026): the page Claude, Codex, Grok and other AI apps open to connect to Rezekii. */
+.oa-page { min-height: 100dvh; display: grid; place-items: center; padding-block: 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: var(--bg); color: var(--text); }
+.oa-card { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 16px; padding: 28px 24px; border-radius: 22px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.oa-brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; }
+.oa-card h1 { margin: 0; font-size: 22px; line-height: 1.25; text-wrap: balance; }
+.oa-card p { margin: 0; color: var(--body); font-size: 14.5px; line-height: 1.5; }
+.oa-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.oa-list li { display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--surface2); font-size: 14px; line-height: 1.45; }
+.oa-list li::before { content: "✓"; font-weight: 800; color: var(--green); }
+.oa-actions { display: flex; gap: 10px; }
+.oa-actions .np-btn { flex: 1; height: 48px; }
+.oa-ghost.np-btn { background: var(--surface2); color: var(--text); box-shadow: none; }
