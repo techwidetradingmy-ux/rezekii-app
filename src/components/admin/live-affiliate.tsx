@@ -1,16 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Icon } from "@/components/icons";
+import { Icon, type IconName } from "@/components/icons";
 import { useDemo } from "@/components/demo";
-import { Sheet, Title } from "@/components/ui";
+import { Sheet } from "@/components/ui";
+import { AffiliateOverview } from "@/components/admin/affiliate-overview";
+import "@/components/admin/affiliate.css";
 import { Pill, Search, type Tone } from "@/components/admin/bits";
 import { day, when } from "@/components/admin/live-lists";
-import { followDays, IMPORT_COLUMNS, myDay, STAGE_NAME, STAGES, tierOf, todoFor, type Tier, type Todo } from "@/modules/affiliate/rules.ts";
+import { followDays, IMPORT_COLUMNS, myDay, STAGE_NAME, STAGES, TIERS, tierOf, todoFor, type Tier, type Todo } from "@/modules/affiliate/rules.ts";
 import type { AffiliateData, Contact, Creator, Handover } from "@/modules/affiliate/store.ts";
 
 const API = "/api/v2/admin/affiliate";
-const TIERS: Tier[] = ["S", "A", "B", "C", "N"];
 const TONE: Record<Tier, Tone> = { S: "warn", A: "ok", B: "info", C: "mute", N: "bad" };
 const PAGE = 100;
 const MOST = 2000;
@@ -26,11 +28,25 @@ async function post(body: Record<string, unknown>): Promise<Reply> {
 }
 type Done = (r: Reply, message: string) => Promise<boolean>;
 
+type Page = "Dashboard" | "Today" | "BD Team" | "Pool & Links" | "Templates" | "Settings";
+const PAGES: [Page, IconName][] = [["Dashboard", "grid"], ["Today", "check"], ["BD Team", "users"], ["Pool & Links", "link"], ["Templates", "doc"], ["Settings", "gear"]];
+const SUB: Record<Page, [string, string]> = {
+  Dashboard: ["Team Dashboard", "How the whole team is doing"],
+  Today: ["Today", "What one BD has to do today"],
+  "BD Team": ["BD Team", "Who looks after our creators"],
+  "Pool & Links": ["Pool & Links", "Creators with no owner, and product links"],
+  Templates: ["Message Templates", "T1 to T5, ready to copy"],
+  Settings: ["Settings", "The rules of Affiliate OS"],
+};
+const TABS = [["Overview", "grid"], ["BD Ranking", "star"], ["Affiliates", "users"]] as const;
+const Soon = ({ children }: { children: React.ReactNode }) => <section className="aos-card"><b>Not built yet</b><p className="aos-sub">{children}</p></section>;
+
 export function LiveAffiliate() {
   const { toast } = useDemo();
   const [data, setData] = useState<AffiliateData | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [tab, setTab] = useState<"Today" | "Creators" | "BD team" | "Rules">("Today");
+  const [page, setPage] = useState<Page>("Dashboard");
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>("Overview");
   const load = () =>
     fetch(API, { cache: "no-store" })
       .then(async (r) => (r.ok ? setData((await r.json()) as AffiliateData) : setErr(r.status === 403 ? "Sign in with a Techwide admin account to see this page." : "Couldn't load. Please try again.")))
@@ -43,21 +59,35 @@ export function LiveAffiliate() {
     return true;
   };
   return (
-    <div className="v2-stack v2-in" style={{ gap: 18 }}>
-      <Title title="Affiliate OS" sub="Every creator we work with and the BD who looks after them." />
-      {!data ? <p className="v2-muted">{err ?? "Loading…"}</p> : (
-        <>
-          <div className="v2-chips ad-chips" role="tablist">
-            {([["Today", "check"], ["Creators", "users"], ["BD team", "briefcase"], ["Rules", "gear"]] as const).map(([name, icon]) => (
-              <button key={name} type="button" role="tab" aria-selected={tab === name} className={`v2-chip ${tab === name ? "on" : ""}`} onClick={() => setTab(name)}><Icon name={icon} size={15} /> {name}</button>
-            ))}
-          </div>
-          {tab === "Today" && <Today data={data} done={done} />}
-          {tab === "Creators" && <Creators data={data} done={done} />}
-          {tab === "BD team" && <Team data={data} done={done} />}
-          {tab === "Rules" && <Rules data={data} done={done} />}
-        </>
-      )}
+    <div className="aos">
+      <nav className="aos-side" aria-label="Affiliate OS">
+        <div className="aos-brand"><i>R</i><span>Rezekii<small>AFFILIATE OS</small></span></div>
+        {PAGES.map(([name, icon]) => <button key={name} type="button" className={page === name ? "on" : ""} aria-current={page === name ? "page" : undefined} onClick={() => setPage(name)}><Icon name={icon} size={16} /> {name}</button>)}
+        <Link className="aos-back" href="/admin">Back to Admin</Link>
+        <div className="aos-who"><b>Manager View</b>Sees every BD<br /><Link href="/admin">Back to Admin</Link></div>
+      </nav>
+      <div className="aos-main">
+        <div className="aos-in v2-in">
+          <div><h1>{SUB[page][0]}</h1><p className="aos-sub">{SUB[page][1]}</p></div>
+          {page === "Dashboard" && (
+            <div className="aos-tabs" role="tablist">
+              {TABS.map(([name, icon]) => <button key={name} type="button" role="tab" aria-selected={tab === name} className={tab === name ? "on" : ""} onClick={() => setTab(name)}><Icon name={icon} size={15} /> {name}</button>)}
+            </div>
+          )}
+          {!data ? <p className="v2-muted">{err ?? "Loading…"}</p> : (
+            <>
+              {page === "Dashboard" && tab === "Overview" && <AffiliateOverview data={data} />}
+              {page === "Dashboard" && tab === "BD Ranking" && <Soon>Sales and video ranking between BDs comes after TikTok sample and sales data is connected.</Soon>}
+              {page === "Dashboard" && tab === "Affiliates" && <Creators data={data} done={done} />}
+              {page === "Today" && <Today data={data} done={done} />}
+              {page === "BD Team" && <Team data={data} done={done} />}
+              {page === "Pool & Links" && <Soon>The creator pool and short product links are the next steps.</Soon>}
+              {page === "Templates" && <Soon>The T1 to T5 messages are the next steps.</Soon>}
+              {page === "Settings" && <Rules data={data} done={done} />}
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

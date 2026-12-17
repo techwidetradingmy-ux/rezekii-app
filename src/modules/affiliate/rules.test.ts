@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor } from "./rules.ts";
+import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, type Stage } from "./rules.ts";
 
 test("tiers follow this month's sales", () => {
   assert.deepEqual([100_000, 99_999.99, 10_000, 9_999, 1_000, 999, 0].map((g) => tierOf(g, null)), ["S", "A", "A", "B", "B", "C", "C"]);
@@ -58,4 +58,15 @@ test("a contact log entry", () => {
   assert.deepEqual(readContact({ note: " hi " }, "replied", now), { channel: null, stage: null, note: "hi", next_follow_on: null });
   assert.ok("error" in readContact({ next_follow_on: "2026-12-16" }, "new", now));
   assert.ok("error" in readContact({ stage: "gone" }, "new", now));
+});
+
+test("overview counts each step, tiers and each BD", () => {
+  const now = new Date("2026-12-17T12:00:00+08:00");
+  const c = (stage: Stage, bd_id: string | null, last: string | null, gmv: number | null) => ({ stage, bd_id, last_contact_at: last, month_gmv: gmv, joined_on: null });
+  const o = overviewOf([c("new", "a", null, null), c("video", "a", "2026-12-02T03:00:00Z", 20_000), c("sale", "b", "2026-11-02T03:00:00Z", 500), c("replied", null, null, null)], ["a", "b"], now);
+  assert.deepEqual(o.funnel, { outreached: 3, replied: 3, requested: 2, posted: 2, sold: 1 });
+  assert.equal(o.ranked, 2);
+  assert.equal(o.tiers.A, 1);
+  assert.equal(o.tiers.C, 1);
+  assert.deepEqual(o.bds.map((b) => [b.affiliates, b.posted, b.outreachThisMonth]), [[2, 1, 1], [1, 1, 0]]);
 });

@@ -154,3 +154,33 @@ export function readContact(row: Record<string, unknown>, current: Stage, now = 
   if (channel && current === "new" && (!stage || stage === "new")) stage = "contacted";
   return { channel: channel || null, stage: stage && stage !== current ? stage : null, note: text(value("note"), 500), next_follow_on: next };
 }
+
+export const TIERS: Tier[] = ["S", "A", "B", "C", "N"];
+type Counted = { stage: Stage; bd_id: string | null; last_contact_at: string | null; month_gmv: number | null; joined_on: string | null };
+
+/** How many creators got at least as far as each step. A later stage counts for the steps before it. */
+export function funnelOf(list: Counted[]) {
+  const from = (s: Stage) => list.filter((c) => STAGES.indexOf(c.stage) >= STAGES.indexOf(s)).length;
+  return {
+    outreached: list.filter((c) => c.stage !== "new" || c.last_contact_at).length,
+    replied: from("replied"), requested: from("sample"), posted: from("video"), sold: from("sale"),
+  };
+}
+
+/** The manager's Overview, from what is recorded in Rezekii. */
+export function overviewOf(creators: Counted[], bdIds: string[], now = new Date()) {
+  const tiers: Record<Tier, number> = { S: 0, A: 0, B: 0, C: 0, N: 0 };
+  for (const c of creators) {
+    const t = tierOf(c.month_gmv, c.joined_on, now);
+    if (t) tiers[t]++;
+  }
+  const month = myDay(now).slice(0, 7);
+  const bds = bdIds.map((id) => {
+    const mine = creators.filter((c) => c.bd_id === id);
+    return {
+      id, affiliates: mine.length, posted: funnelOf(mine).posted,
+      outreachThisMonth: mine.filter((c) => c.last_contact_at && myDay(new Date(c.last_contact_at)).startsWith(month)).length,
+    };
+  });
+  return { affiliates: creators.length, funnel: funnelOf(creators), tiers, ranked: TIERS.reduce((n, t) => n + tiers[t], 0), bds };
+}
