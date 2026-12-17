@@ -1286,7 +1286,8 @@ html[data-wait="1"] .v2-main::after { content: "Loading your Rezekii…"; positi
 .shp-name .np-input { height: 38px; }
 
 /* A section in groups (Affiliate: Manager, BD): headings in the drop list, a switch at the end of the sub-menu. */
-.v2-mi-group { display: block; padding: 8px 12px 2px; font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.v2-mi-group { display: block; margin: 4px 0 2px; padding: 7px 12px; border-radius: 10px; background: var(--text); color: var(--bg); font-size: 12.5px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+.v2-mi-group ~ .v2-mi-group { margin-top: 10px; }
 .v2-subgroups { margin-left: auto; align-self: center; display: inline-flex; flex-shrink: 0; padding: 3px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); }
 .v2-subwrap .sub-menu .v2-subgroups a { height: 30px; padding: 0 14px; border-radius: 999px; font-size: 12px; font-weight: 800; box-shadow: none; }
 .v2-subwrap .sub-menu .v2-subgroups a.pick { background: var(--text); color: var(--bg); }

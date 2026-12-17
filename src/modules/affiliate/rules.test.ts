@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, type Stage } from "./rules.ts";
+import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage } from "./rules.ts";
 
 test("tiers follow this month's sales", () => {
   assert.deepEqual([100_000, 99_999.99, 10_000, 9_999, 1_000, 999, 0].map((g) => tierOf(g, null)), ["S", "A", "A", "B", "B", "C", "C"]);
@@ -69,4 +69,12 @@ test("overview counts each step, tiers and each BD", () => {
   assert.equal(o.tiers.A, 1);
   assert.equal(o.tiers.C, 1);
   assert.deepEqual(o.bds.map((b) => [b.affiliates, b.posted, b.outreachThisMonth]), [[2, 1, 1], [1, 1, 0]]);
+});
+
+test("templates fill what is known and keep the rest visible", () => {
+  const got = fillTemplate("Hai {Nama}! {Produk}, {Link}", { Nama: "Aina", Produk: " " });
+  assert.equal(got, "Hai Aina! {Produk}, {Link}");
+  assert.deepEqual(unfilled(got), ["{Produk}", "{Link}"]);
+  assert.equal(templatesOf({ T2: "baru" }).T2, "baru");
+  assert.match(templatesOf({}).T1, /\{Link\}/);
 });

@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/app/current-user";
 import { actorName, logActivity } from "@/modules/admin/admins.ts";
-import { readContact, readCreator, readImport } from "@/modules/affiliate/rules.ts";
-import { addBd, addCreators, affiliateData, assignCreators, contacts, history, isActiveBd, logContact, stageOf, saveSettings, setBdActive } from "@/modules/affiliate/store.ts";
+import { followDays, myDay, readContact, readCreator, readImport, TEMPLATE_KEYS, tierOf, type TemplateKey } from "@/modules/affiliate/rules.ts";
+import { addBd, addCreators, affiliateData, assignCreators, contacts, claimCreator, history, isActiveBd, logContact, saveTemplate, stageOf, saveSettings, setBdActive } from "@/modules/affiliate/store.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-/** One change: { action: "add" | "import" | "assign" | "bd" | "bd-active" | "settings" | "contact", ... } (admins only). */
+/** One change: { action: "add" | "import" | "assign" | "bd" | "bd-active" | "settings" | "contact" | "send" | "template", ... } (admins only). */
 export async function POST(req: NextRequest) {
   const user = await admin(req);
   if (!user) return no("Admins only.", 403);
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
   const bdId = typeof b.bdId === "string" && b.bdId ? b.bdId : null;
   if (bdId && !UUID.test(bdId)) return no("Which BD?");
   try {
-    if (bdId && ["add", "import", "assign"].includes(String(b.action)) && !(await isActiveBd(bdId))) return no("That BD is paused or no longer there.", 409);
+    if (bdId && ["add", "import", "assign", "send"].includes(String(b.action)) && !(await isActiveBd(bdId))) return no("That BD is paused or no longer there.", 409);
     if (b.action === "add") {
       const got = readCreator((b.creator ?? {}) as Record<string, unknown>);
       if ("error" in got) return no(got.error);
@@ -63,6 +63,28 @@ export async function POST(req: NextRequest) {
       const moved = await assignCreators(ids, bdId, by);
       if (moved) await logActivity(by, "Creators", `Affiliate OS: ${bdId ? "assigned" : "unassigned"} ${moved} creators`);
       return NextResponse.json({ ok: true, moved });
+    }
+    if (b.action === "send") {
+      // A BD copied the first message for a creator: they become that BD's, and the outreach is recorded. Nothing is sent from here.
+      const id = String(b.id ?? "");
+      const creator = UUID.test(id) ? (await affiliateData()).creators.find((c) => c.id === id) : null;
+      if (!creator || !bdId) return no("Pick a creator and a BD.");
+      if ((await claimCreator(id, bdId, by)) !== bdId) return no("Another BD already has this creator.", 409);
+      const note = `Copied T1${String(b.product ?? "").trim() ? ` for ${String(b.product).trim().slice(0, 150)}` : ""}`;
+      const next = myDay(new Date(), followDays(tierOf(creator.month_gmv, creator.joined_on)));
+      const got = readContact({ channel: "whatsapp", note, next_follow_on: next }, creator.stage);
+      if ("error" in got) return no(got.error);
+      await logContact(id, got, by);
+      return NextResponse.json({ ok: true });
+    }
+    if (b.action === "template") {
+      const key = String(b.key) as TemplateKey;
+      if (!TEMPLATE_KEYS.includes(key)) return no("Which template?");
+      const text = String(b.text ?? "").trim();
+      if (text.length > 1500) return no("Keep the message under 1,500 characters.");
+      await saveTemplate(key, text, by);
+      await logActivity(by, "Creators", `Affiliate OS: changed message ${key}`);
+      return NextResponse.json({ ok: true });
     }
     if (b.action === "contact") {
       const id = String(b.id ?? "");

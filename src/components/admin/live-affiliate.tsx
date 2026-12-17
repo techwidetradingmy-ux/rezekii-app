@@ -8,6 +8,7 @@ import { Sheet } from "@/components/ui";
 import { AffiliateOverview, Ring, Tone as ToneCard } from "@/components/admin/affiliate-overview";
 import { TierBoard } from "@/components/admin/affiliate-tiers";
 import "@/components/admin/affiliate.css";
+import { Guide, Pool, TemplatesPage } from "@/components/admin/affiliate-bd";
 import { Pill, Search, type Tone } from "@/components/admin/bits";
 import { day, when } from "@/components/admin/live-lists";
 import { followDays, IMPORT_COLUMNS, myDay, STAGE_NAME, STAGES, TIERS, tierOf, todoFor, type Tier, type Todo } from "@/modules/affiliate/rules.ts";
@@ -38,7 +39,7 @@ const HEAD: Record<Page, [string, string, string]> = {
   "BD Ranking": ["Who Is", "Ahead", "Ranked by sales and by videos."],
   Affiliates: ["Every Creator,", "One List", "Filter, check and assign."],
   "BD Team": ["Who Looks After", "Our Creators", "Add a BD, or pause one."],
-  "Pool & Links": ["Pick A Creator,", "Send A Link.", "Creators with no owner, and product links."],
+  "Pool & Links": ["Pick A Creator,", "Send A Link.", "Creators with no BD yet. Send one a product link."],
   Templates: ["Ready Messages.", "One Tap To Copy.", "T1 to T5 for every step."],
   Settings: ["The Rules Of", "Affiliate OS", "Commission, protection days and penalty."],
   Today: ["What To Do", "Today.", "One BD's day. BD sign-in comes later, so pick the BD here."],
@@ -80,9 +81,9 @@ export function LiveAffiliate() {
             {page === "Affiliates" && <Creators data={data} done={done} />}
             {page === "Today" && <Today data={data} done={done} />}
             {page === "BD Team" && <Team data={data} done={done} />}
-            {page === "Pool & Links" && <Soon>The creator pool and short product links are the next steps.</Soon>}
-            {page === "Templates" && <Soon>The T1 to T5 messages are the next steps.</Soon>}
-            {page === "How It Works" && <Soon>The 6-step guide is one of the next steps.</Soon>}
+            {page === "Pool & Links" && <Pool data={data} done={done} post={post} />}
+            {page === "Templates" && <TemplatesPage data={data} done={done} post={post} />}
+            {page === "How It Works" && <Guide data={data} />}
             {page === "Settings" && <Rules data={data} done={done} />}
           </>
         )}

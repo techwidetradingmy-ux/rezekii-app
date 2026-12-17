@@ -1,10 +1,10 @@
 import { supabaseRest } from "../../integrations/supabase/rest.ts";
-import type { NewContact, NewCreator, Stage } from "./rules.ts";
+import type { NewContact, NewCreator, Stage, TemplateKey, Templates } from "./rules.ts";
 
 export type Bd = { id: string; name: string; email: string | null; active: boolean };
 export type Creator = NewCreator & { id: string; bd_id: string | null; bd_since: string | null; created_at: string; stage: Stage; last_contact_at: string | null; next_follow_on: string | null };
 export type Contact = NewContact & { at: string; bd_id: string | null; logged_by: string | null };
-export type Settings = { commission_pct: number; protection_days: number; churn_penalty: number | null };
+export type Settings = { commission_pct: number; protection_days: number; churn_penalty: number | null; templates: Partial<Templates> };
 export type Handover = { at: string; from_bd: string | null; to_bd: string | null; changed_by: string | null };
 export type AffiliateData = { creators: Creator[]; bds: Bd[]; settings: Settings };
 
@@ -25,9 +25,9 @@ export async function affiliateData(): Promise<AffiliateData> {
   const [creators, bds, settings] = await Promise.all([
     allCreators(),
     supabaseRest("aos_bds?select=id,name,email,active&order=name").then((r) => r.json() as Promise<Bd[]>),
-    supabaseRest("aos_settings?select=commission_pct,protection_days,churn_penalty&limit=1").then((r) => r.json() as Promise<Settings[]>),
+    supabaseRest("aos_settings?select=commission_pct,protection_days,churn_penalty,templates&limit=1").then((r) => r.json() as Promise<Settings[]>),
   ]);
-  return { creators, bds, settings: settings[0] ?? { commission_pct: 10, protection_days: 30, churn_penalty: null } };
+  return { creators, bds, settings: settings[0] ?? { commission_pct: 10, protection_days: 30, churn_penalty: null, templates: {} } };
 }
 
 /** Adds creators, skipping any handle already in the database (their details and BD stay as they are). Returns how many were new. */
@@ -80,7 +80,7 @@ export async function setBdActive(id: string, active: boolean): Promise<void> {
   await supabaseRest(`aos_bds?id=eq.${id}`, send("PATCH", { active }, "return=minimal"));
 }
 
-export async function saveSettings(s: Settings, by: string): Promise<void> {
+export async function saveSettings(s: Omit<Settings, "templates">, by: string): Promise<void> {
   await supabaseRest("aos_settings?id=is.true", send("PATCH", { ...s, updated_by: by, updated_at: new Date().toISOString() }, "return=minimal"));
 }
 
@@ -95,4 +95,19 @@ export async function stageOf(creatorId: string): Promise<Stage | null> {
 /** The database updates the creator's stage, last contact and follow-up date in the same step. */
 export async function logContact(creatorId: string, c: NewContact, by: string): Promise<void> {
   await supabaseRest("aos_contacts", send("POST", { creator_id: creatorId, ...c, logged_by: by }, "return=minimal"));
+}
+
+/** Gives a creator to a BD only if nobody has them, then says who has them now, so two BDs can't both take one. */
+export async function claimCreator(id: string, bdId: string, by: string): Promise<string | null> {
+  await supabaseRest(`aos_creators?id=eq.${id}&bd_id=is.null`, send("PATCH", { bd_id: bdId, bd_since: new Date().toISOString(), bd_changed_by: by }, "return=minimal"));
+  return ((await (await supabaseRest(`aos_creators?id=eq.${id}&select=bd_id`)).json()) as { bd_id: string | null }[])[0]?.bd_id ?? null;
+}
+
+/** An empty text goes back to the built-in wording. */
+export async function saveTemplate(key: TemplateKey, text: string, by: string): Promise<void> {
+  const [row] = (await (await supabaseRest("aos_settings?select=templates&limit=1")).json()) as { templates: Partial<Templates> | null }[];
+  const templates = { ...row?.templates };
+  if (text) templates[key] = text;
+  else delete templates[key];
+  await supabaseRest("aos_settings?id=is.true", send("PATCH", { templates, updated_by: by, updated_at: new Date().toISOString() }, "return=minimal"));
 }

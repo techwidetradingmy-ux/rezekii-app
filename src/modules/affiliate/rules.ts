@@ -184,3 +184,25 @@ export function overviewOf(creators: Counted[], bdIds: string[], now = new Date(
   });
   return { affiliates: creators.length, funnel: funnelOf(creators), tiers, ranked: TIERS.reduce((n, t) => n + tiers[t], 0), bds };
 }
+
+export const TEMPLATE_KEYS = ["T1", "T2", "T3", "T4", "T5"] as const;
+export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
+export type Templates = Record<TemplateKey, string>;
+
+/** The messages BDs send, as in the approved design. Words in {braces} are filled in before copying. */
+export const TEMPLATE_INFO: Record<TemplateKey, { name: string; when: string; text: string }> = {
+  T1: { name: "First Message", when: "Step 2, reaching out", text: "Hai {Nama}! Saya {BD} dari Techwide. Saya suka video awak. Produk ni sesuai untuk awak: {Produk}, komisen {Komisen} untuk awak. Tekan link ni untuk tambah ke showcase: {Link}" },
+  T2: { name: "How To Get A Free Sample", when: "Step 3, after they reply", text: "Terima kasih balas! Cara dapat sampel percuma:\n1. Tekan link tadi, pilih Add to showcase.\n2. Buka produk dalam showcase, tekan Request free sample.\n3. Isi alamat dan hantar.\nSaya akan pantau sampai sampel sampai." },
+  T3: { name: "Sample On The Way", when: "Step 5, when it ships", text: "Sampel {Produk} dah dihantar! {Kurier}, nombor {Tracking}. Bila sampai, boleh terus buat video ya." },
+  T4: { name: "Delivered, No Video", when: "Step 5, a few days after delivery", text: "Hai {Nama}, sampel dah sampai kan? Bila agak-agak boleh post video? Kalau nak idea, saya boleh kongsi video yang laku untuk produk ni." },
+  T5: { name: "Check-In, Next Product", when: "Step 6, by tier", text: "Hai {Nama}! Video awak bagus. Ada produk baru yang sesuai untuk awak: {Produk}, komisen {Komisen}. Nak saya hantar link?" },
+};
+
+export const templatesOf = (saved: Partial<Templates> | null | undefined): Templates =>
+  Object.fromEntries(TEMPLATE_KEYS.map((k) => [k, saved?.[k] || TEMPLATE_INFO[k].text])) as Templates;
+
+/** Puts the values into the {braces}. One with no value stays as it is, so it is seen and not sent blank by surprise. */
+export const fillTemplate = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (all, key: string) => values[key]?.trim() || all);
+
+/** The words still in {braces}. */
+export const unfilled = (text: string) => [...new Set(text.match(/\{\w+\}/g) ?? [])];
