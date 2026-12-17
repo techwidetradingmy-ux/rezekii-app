@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/app/current-user";
 import { actorName, logActivity } from "@/modules/admin/admins.ts";
 import { cleanPhone, followDays, myDay, readContact, readCreator, readImport, TEMPLATE_KEYS, tierOf, type TemplateKey } from "@/modules/affiliate/rules.ts";
-import { addBd, addCreators, affiliateData, assignCreators, contacts, claimCreator, history, isActiveBd, logContact, saveTemplate, stageOf, saveSettings, setBdActive, setWhatsapp, tiktokDetail } from "@/modules/affiliate/store.ts";
+import { addBd, addCreators, affiliateData, assignCreators, contacts, claimCreator, history, isActiveBd, logContact, samples, saveTemplate, stageOf, saveSettings, setBdActive, setWhatsapp, tiktokDetail } from "@/modules/affiliate/store.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +25,7 @@ export async function GET(req: NextRequest) {
   if (!(await admin(req))) return no("Admins only.", 403);
   const id = req.nextUrl.searchParams.get("creator");
   try {
+    if (req.nextUrl.searchParams.has("samples")) return NextResponse.json({ samples: await samples() });
     if (id) {
       if (!UUID.test(id)) return no("Which creator?");
       // TikTok figures that fail to load leave the log and history usable.

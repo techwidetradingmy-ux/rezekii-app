@@ -7,6 +7,7 @@ import { useDemo } from "@/components/demo";
 import { Sheet } from "@/components/ui";
 import { CreatorDetail, MyCreators, TODO } from "@/components/admin/affiliate-creator";
 import { AffiliateOverview, Ring, Tone as ToneCard } from "@/components/admin/affiliate-overview";
+import { Samples } from "@/components/admin/affiliate-samples";
 import { TierBoard } from "@/components/admin/affiliate-tiers";
 import "@/components/admin/affiliate.css";
 import { Guide, Pool, TemplatesPage } from "@/components/admin/affiliate-bd";
@@ -31,9 +32,9 @@ async function post(body: Record<string, unknown>): Promise<Reply> {
 }
 type Done = (r: Reply, message: string) => Promise<boolean>;
 
-const SLUG = { "": "Overview", ranking: "BD Ranking", list: "Affiliates", team: "BD Team", settings: "Settings", today: "Today", mine: "My Creators", pool: "Pool & Links", templates: "Templates", guide: "How It Works" } as const;
+const SLUG = { "": "Overview", ranking: "BD Ranking", list: "Affiliates", team: "BD Team", settings: "Settings", today: "Today", mine: "My Creators", samples: "Samples", pool: "Pool & Links", templates: "Templates", guide: "How It Works" } as const;
 type Page = (typeof SLUG)[keyof typeof SLUG];
-const BD_PAGES: Page[] = ["Today", "My Creators", "Pool & Links", "Templates", "How It Works"];
+const BD_PAGES: Page[] = ["Today", "My Creators", "Samples", "Pool & Links", "Templates", "How It Works"];
 /** Heading in two halves (the second is green), then one plain line. */
 const HEAD: Record<Page, [string, string, string]> = {
   Overview: ["How The Whole Team", "Is Doing", "See every BD, every creator and where they get stuck."],
@@ -43,6 +44,7 @@ const HEAD: Record<Page, [string, string, string]> = {
   "My Creators": ["My", "Creators", "Everyone this BD looks after. Open one to see everything about them."],
   "Pool & Links": ["Pick A Creator,", "Send A Link.", "Creators with no BD yet. Send one a product link."],
   Templates: ["Ready Messages.", "One Tap To Copy.", "T1 to T5 for every step."],
+  Samples: ["Sample", "Tracking", "Who asked for a sample, and who still has to post."],
   Settings: ["The Rules Of", "Affiliate OS", "Commission, protection days and penalty."],
   Today: ["What To Do", "Today.", "One BD's day. BD sign-in comes later, so pick the BD here."],
   "How It Works": ["From Stranger To", "Selling Creator.", "6 steps from first message to first sale."],
@@ -90,6 +92,7 @@ export function LiveAffiliate() {
             {page === "Affiliates" && <Creators data={data} done={done} onOpen={show} />}
             {page === "Today" && <Today data={data} onOpen={show} />}
             {page === "My Creators" && <MyCreators data={data} onOpen={show} />}
+            {page === "Samples" && <Samples data={data} done={done} post={post} onOpen={show} />}
             {page === "BD Team" && <Team data={data} done={done} />}
             {page === "Pool & Links" && <Pool data={data} done={done} post={post} />}
             {page === "Templates" && <TemplatesPage data={data} done={done} post={post} />}

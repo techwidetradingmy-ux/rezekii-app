@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage, ttProducts, ttStats } from "./rules.ts";
+import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage, ttProducts, ttStats, sampleGroup } from "./rules.ts";
 
 test("tiers follow this month's sales", () => {
   assert.deepEqual([100_000, 99_999.99, 10_000, 9_999, 1_000, 999, 0].map((g) => tierOf(g, null)), ["S", "A", "A", "B", "B", "C", "C"]);
@@ -85,4 +85,10 @@ test("TikTok rows: one line per product, totals added up", () => {
   const rows = [row("1", "x", 10, "RejectCancelled"), row("2", "x", 5.5, "Completed"), row("1", "y", 0, "NotRequested", "Kedai B")];
   assert.deepEqual(ttProducts(rows).map((p) => [p.id, p.paid, p.videos, p.sample]), [["x", 15.5, 2, "Completed"], ["y", 0, 1, null]]);
   assert.deepEqual(ttStats(rows), { paid: 15.5, videos: 3, lives: 0, products: 2, selling: 1, shops: 2, campaigns: 2, samplesDone: 1, samplesWaiting: 0, topShop: "Kedai A", asOf: "2026-12-12" });
+});
+
+test("sample statuses fall into the Samples page groups", () => {
+  assert.deepEqual(["Pending", "AWAITING_SHIPMENT", "Shipped", "ContentPending", "Completed", "OverdueCancelled"].map(sampleGroup),
+    ["pending", "shipping", "shipping", "waiting", "completed", "overdue"]);
+  assert.deepEqual(["NotRequested", "RejectCancelled", "", null].map(sampleGroup), [null, null, null, null]);
 });

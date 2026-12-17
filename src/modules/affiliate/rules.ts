@@ -252,3 +252,17 @@ export function ttStats(rows: TtRow[]): TtStats {
     asOf: rows.reduce<string | null>((m, r) => (r.as_of && (!m || r.as_of > m) ? r.as_of : m), null),
   };
 }
+
+/** The groups on the Samples page, in the order a sample goes through them. */
+export const SAMPLE_GROUPS = ["pending", "shipping", "waiting", "completed", "overdue"] as const;
+export type SampleGroup = (typeof SAMPLE_GROUPS)[number];
+
+/** Where one of TikTok's sample statuses belongs on the Samples page; null for no sample, or one rejected or withdrawn. */
+export function sampleGroup(status: string | null | undefined): SampleGroup | null {
+  const s = String(status ?? "").replace(/[^a-z]/gi, "").toLowerCase();
+  if (s === "pending" || s === "requested") return "pending";
+  if (s === "awaitingshipment" || s === "awaitingcollection" || s === "shipped") return "shipping";
+  if (s === "contentpending") return "waiting";
+  if (s === "completed") return "completed";
+  return s === "overduecancelled" ? "overdue" : null;
+}

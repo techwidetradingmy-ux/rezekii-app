@@ -136,3 +136,24 @@
 .aos-kpi small { color: var(--muted); font-size: 12px; }
 .aos-two > * { min-width: 0; }
 @media (max-width: 800px) { .aos-kpis { grid-template-columns: 1fr 1fr; } .aos-head > .ad-bar { margin-left: 0; } }
+
+/* Samples: the five steps, the list and one sample's detail beside it. */
+.aos-sflow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.aos-sflow button { border: 0; font: inherit; text-align: left; cursor: pointer; opacity: .72; }
+.aos-sflow button.on { opacity: 1; outline: 3px solid #00c073; outline-offset: 2px; }
+.aos-sflow b { display: block; font-size: 28px; line-height: 1.15; }
+.aos-sflow strong, .aos-sflow small { display: block; font-size: 14px; line-height: 1.3; letter-spacing: 0; text-transform: none; }
+.aos-sflow small { font-size: 12px; color: rgba(255, 255, 255, .8); }
+.aos-samples .aos-row b { display: inline; }
+.aos-samples { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; align-items: start; }
+.aos-pic { width: 42px; height: 42px; flex: none; border-radius: 11px; object-fit: cover; background: #00c07317; }
+.aos-samples .aos-row > div { flex: 1; min-width: 0; }
+.aos-samples .aos-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aos-track { display: flex; align-items: center; gap: 8px; padding: 6px 0; color: var(--muted); }
+.aos-track::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #dfe9e4; }
+.aos-track.done { color: inherit; font-weight: 700; }
+.aos-track.done::before { background: #00c073; }
+@media (max-width: 900px) {
+  .aos-sflow { grid-template-columns: 1fr 1fr; }
+  .aos-samples { grid-template-columns: 1fr; }
+}

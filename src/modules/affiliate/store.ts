@@ -1,5 +1,5 @@
 import { supabaseRest } from "../../integrations/supabase/rest.ts";
-import { ttProducts, ttStats, type NewContact, type NewCreator, type Stage, type TemplateKey, type Templates, type TtProduct, type TtRow, type TtStats } from "./rules.ts";
+import { sampleGroup, ttProducts, ttStats, type NewContact, type NewCreator, type Stage, type SampleGroup, type TemplateKey, type Templates, type TtProduct, type TtRow, type TtStats } from "./rules.ts";
 
 export type Bd = { id: string; name: string; email: string | null; active: boolean };
 export type Creator = NewCreator & { id: string; bd_id: string | null; bd_since: string | null; created_at: string; stage: Stage; last_contact_at: string | null; next_follow_on: string | null; tt?: TtStats | null };
@@ -162,4 +162,22 @@ export async function saveTemplate(key: TemplateKey, text: string, by: string): 
   if (text) templates[key] = text;
   else delete templates[key];
   await supabaseRest("aos_settings?id=is.true", send("PATCH", { templates, updated_by: by, updated_at: new Date().toISOString() }, "return=minimal"));
+}
+
+/** One sample: a creator and a product in our campaigns, with TikTok's status and what that product has done. */
+export type Sample = { username: string; nick: string | null; product: string; shop: string | null; image: string | null; status: string; group: SampleGroup; paid: number; videos: number; lives: number; asOf: string | null };
+type RawSample = { username: string; nick_name: string | null; product_id: string; product_name: string | null; shop: string | null; image: string | null; sample_status: string; paid: number | string | null; videos: number | null; lives: number | null; as_of: string | null };
+
+/** Every sample TikTok shows in our campaigns, newest reading first. One line per creator and product. */
+export async function samples(): Promise<Sample[]> {
+  const out = new Map<string, Sample>();
+  for (let from = 0; ; from += 1000) {
+    const page = (await (await supabaseRest(`tap_creator_products?sample_status=not.in.(NotRequested,"")&select=username,nick_name,product_id,product_name,shop,image,sample_status,paid,videos,lives,as_of&order=as_of.desc,campaign_id,product_id,username&limit=1000&offset=${from}`)).json()) as RawSample[];
+    for (const r of page) {
+      const group = sampleGroup(r.sample_status), key = `${r.username}|${r.product_id}`, had = out.get(key);
+      if (had) { had.paid += Number(r.paid) || 0; had.videos += r.videos ?? 0; had.lives += r.lives ?? 0; }
+      else if (group) out.set(key, { username: r.username, nick: r.nick_name, product: r.product_name?.trim() || r.product_id, shop: r.shop, image: r.image, status: r.sample_status, group, paid: Number(r.paid) || 0, videos: r.videos ?? 0, lives: r.lives ?? 0, asOf: r.as_of });
+    }
+    if (page.length < 1000) return [...out.values()];
+  }
 }
