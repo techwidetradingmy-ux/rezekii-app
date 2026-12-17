@@ -206,3 +206,49 @@ export const fillTemplate = (text: string, values: Record<string, string>) => te
 
 /** The words still in {braces}. */
 export const unfilled = (text: string) => [...new Set(text.match(/\{\w+\}/g) ?? [])];
+
+/** One row of TikTok's figures for a creator in one of Techwide's campaigns (tap_creator_products). */
+export type TtRow = {
+  username: string; campaign_id: string; product_id: string; product_name: string | null; shop: string | null;
+  paid: number | string | null; videos: number | null; lives: number | null; sample_status: string | null; as_of: string | null;
+};
+export type TtProduct = { id: string; name: string; shop: string; paid: number; videos: number; lives: number; sample: string | null };
+export type TtStats = {
+  paid: number; videos: number; lives: number; products: number; selling: number; shops: number; campaigns: number;
+  samplesDone: number; samplesWaiting: number; topShop: string | null; asOf: string | null;
+};
+
+/** A creator's rows as one line per product, biggest seller first. A product in two campaigns is added up. */
+export function ttProducts(rows: TtRow[]): TtProduct[] {
+  const out = new Map<string, TtProduct>();
+  for (const r of rows) {
+    const p = out.get(r.product_id) ?? { id: r.product_id, name: "", shop: "", paid: 0, videos: 0, lives: 0, sample: null };
+    p.name ||= (r.product_name ?? "").trim();
+    p.shop ||= (r.shop ?? "").trim();
+    p.paid += Number(r.paid) || 0;
+    p.videos += r.videos ?? 0;
+    p.lives += r.lives ?? 0;
+    const s = r.sample_status && r.sample_status !== "NotRequested" ? r.sample_status : null;
+    // A finished or waiting sample says more than a cancelled one.
+    if (s && (!p.sample || p.sample.endsWith("Cancelled"))) p.sample = s;
+    out.set(r.product_id, p);
+  }
+  return [...out.values()].sort((a, b) => b.paid - a.paid || b.videos + b.lives - (a.videos + a.lives));
+}
+
+/** The totals for one creator. All-time figures for our campaigns only; TikTok gives no monthly split, so no tier comes from them. */
+export function ttStats(rows: TtRow[]): TtStats {
+  const products = ttProducts(rows);
+  const shops = new Map<string, number>();
+  for (const p of products) if (p.shop) shops.set(p.shop, (shops.get(p.shop) ?? 0) + p.paid);
+  const sum = (k: "paid" | "videos" | "lives") => products.reduce((n, p) => n + p[k], 0);
+  return {
+    paid: Math.round(sum("paid") * 100) / 100, videos: sum("videos"), lives: sum("lives"),
+    products: products.length, selling: products.filter((p) => p.paid > 0).length, shops: shops.size,
+    campaigns: new Set(rows.map((r) => r.campaign_id)).size,
+    samplesDone: products.filter((p) => p.sample === "Completed").length,
+    samplesWaiting: products.filter((p) => p.sample === "ContentPending").length,
+    topShop: [...shops].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
+    asOf: rows.reduce<string | null>((m, r) => (r.as_of && (!m || r.as_of > m) ? r.as_of : m), null),
+  };
+}

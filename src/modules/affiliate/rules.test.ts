@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage } from "./rules.ts";
+import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage, ttProducts, ttStats } from "./rules.ts";
 
 test("tiers follow this month's sales", () => {
   assert.deepEqual([100_000, 99_999.99, 10_000, 9_999, 1_000, 999, 0].map((g) => tierOf(g, null)), ["S", "A", "A", "B", "B", "C", "C"]);
@@ -77,4 +77,12 @@ test("templates fill what is known and keep the rest visible", () => {
   assert.deepEqual(unfilled(got), ["{Produk}", "{Link}"]);
   assert.equal(templatesOf({ T2: "baru" }).T2, "baru");
   assert.match(templatesOf({}).T1, /\{Link\}/);
+});
+
+test("TikTok rows: one line per product, totals added up", () => {
+  const row = (campaign_id: string, product_id: string, paid: number, sample_status: string | null, shop = "Kedai A") =>
+    ({ username: "a", campaign_id, product_id, product_name: "P" + product_id, shop, paid, videos: 1, lives: 0, sample_status, as_of: "2026-12-1" + campaign_id });
+  const rows = [row("1", "x", 10, "RejectCancelled"), row("2", "x", 5.5, "Completed"), row("1", "y", 0, "NotRequested", "Kedai B")];
+  assert.deepEqual(ttProducts(rows).map((p) => [p.id, p.paid, p.videos, p.sample]), [["x", 15.5, 2, "Completed"], ["y", 0, 1, null]]);
+  assert.deepEqual(ttStats(rows), { paid: 15.5, videos: 3, lives: 0, products: 2, selling: 1, shops: 2, campaigns: 2, samplesDone: 1, samplesWaiting: 0, topShop: "Kedai A", asOf: "2026-12-12" });
 });

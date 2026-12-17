@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/app/current-user";
 import { actorName, logActivity } from "@/modules/admin/admins.ts";
-import { followDays, myDay, readContact, readCreator, readImport, TEMPLATE_KEYS, tierOf, type TemplateKey } from "@/modules/affiliate/rules.ts";
-import { addBd, addCreators, affiliateData, assignCreators, contacts, claimCreator, history, isActiveBd, logContact, saveTemplate, stageOf, saveSettings, setBdActive } from "@/modules/affiliate/store.ts";
+import { cleanPhone, followDays, myDay, readContact, readCreator, readImport, TEMPLATE_KEYS, tierOf, type TemplateKey } from "@/modules/affiliate/rules.ts";
+import { addBd, addCreators, affiliateData, assignCreators, contacts, claimCreator, history, isActiveBd, logContact, saveTemplate, stageOf, saveSettings, setBdActive, setWhatsapp, tiktokDetail } from "@/modules/affiliate/store.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -20,19 +20,24 @@ async function admin(req: NextRequest) {
   return user?.role === "admin" ? user : null;
 }
 
-/** Everything on the Affiliate page, or ?creator=<id> for one creator's hand-over and contact history (admins only). */
+/** Everything on the Affiliate page, or ?creator=<id> for one creator's history, contact log and TikTok figures (admins only). */
 export async function GET(req: NextRequest) {
   if (!(await admin(req))) return no("Admins only.", 403);
   const id = req.nextUrl.searchParams.get("creator");
   try {
-    if (id) return UUID.test(id) ? NextResponse.json({ history: await history(id), contacts: await contacts(id) }) : no("Which creator?");
+    if (id) {
+      if (!UUID.test(id)) return no("Which creator?");
+      // TikTok figures that fail to load leave the log and history usable.
+      const [log, talk, tiktok] = await Promise.all([history(id), contacts(id), tiktokDetail(id).catch(() => null)]);
+      return NextResponse.json({ history: log, contacts: talk, tiktok });
+    }
     return NextResponse.json(await affiliateData());
   } catch (err) {
     return failed(err);
   }
 }
 
-/** One change: { action: "add" | "import" | "assign" | "bd" | "bd-active" | "settings" | "contact" | "send" | "template", ... } (admins only). */
+/** One change: { action: "add" | "import" | "assign" | "bd" | "bd-active" | "settings" | "contact" | "send" | "template" | "whatsapp", ... } (admins only). */
 export async function POST(req: NextRequest) {
   const user = await admin(req);
   if (!user) return no("Admins only.", 403);
@@ -93,6 +98,15 @@ export async function POST(req: NextRequest) {
       const got = readContact((b.contact ?? {}) as Record<string, unknown>, stage);
       if ("error" in got) return no(got.error);
       await logContact(id, got, by);
+      return NextResponse.json({ ok: true });
+    }
+    if (b.action === "whatsapp") {
+      const id = String(b.id ?? "");
+      const typed = String(b.whatsapp ?? "").trim();
+      const phone = typed ? cleanPhone(typed) : null;
+      if (!UUID.test(id)) return no("Which creator?");
+      if (typed && !phone) return no("That doesn't look like a WhatsApp number.");
+      await setWhatsapp(id, phone);
       return NextResponse.json({ ok: true });
     }
     if (b.action === "bd") {

@@ -1,8 +1,10 @@
 import { supabaseRest } from "../../integrations/supabase/rest.ts";
-import type { NewContact, NewCreator, Stage, TemplateKey, Templates } from "./rules.ts";
+import { ttProducts, ttStats, type NewContact, type NewCreator, type Stage, type TemplateKey, type Templates, type TtProduct, type TtRow, type TtStats } from "./rules.ts";
 
 export type Bd = { id: string; name: string; email: string | null; active: boolean };
-export type Creator = NewCreator & { id: string; bd_id: string | null; bd_since: string | null; created_at: string; stage: Stage; last_contact_at: string | null; next_follow_on: string | null };
+export type Creator = NewCreator & { id: string; bd_id: string | null; bd_since: string | null; created_at: string; stage: Stage; last_contact_at: string | null; next_follow_on: string | null; tt?: TtStats | null };
+/** What Rezekii already knows about one creator from TikTok's Creator Marketplace. */
+export type Market = { nickname: string | null; range: string | null; level: number | null; followers: number | null };
 export type Contact = NewContact & { at: string; bd_id: string | null; logged_by: string | null };
 export type Settings = { commission_pct: number; protection_days: number; churn_penalty: number | null; templates: Partial<Templates> };
 export type Handover = { at: string; from_bd: string | null; to_bd: string | null; changed_by: string | null };
@@ -21,9 +23,59 @@ async function allCreators(): Promise<Creator[]> {
   }
 }
 
+const TT_COLS = "username,campaign_id,product_id,product_name,shop,paid,videos,lives,sample_status,as_of";
+
+/** TikTok's rows for these usernames (stored by the daily refresh), read in pages. */
+async function ttRows(handles: string[]): Promise<TtRow[]> {
+  const out: TtRow[] = [];
+  for (let i = 0; i < handles.length; i += 100) {
+    const names = handles.slice(i, i + 100).map((h) => `"${h}"`).join(",");
+    for (let from = 0; ; from += 1000) {
+      const page = (await (await supabaseRest(`tap_creator_products?username=in.(${names})&select=${TT_COLS}&order=campaign_id,product_id,username&limit=1000&offset=${from}`)).json()) as TtRow[];
+      out.push(...page);
+      if (page.length < 1000) break;
+    }
+  }
+  return out;
+}
+
+/** Each creator with their TikTok totals; null for one who isn't in any of our campaigns. */
+async function withTikTok(creators: Creator[]): Promise<Creator[]> {
+  const by = new Map<string, TtRow[]>();
+  for (const r of await ttRows(creators.map((c) => c.handle))) by.set(r.username, [...(by.get(r.username) ?? []), r]);
+  return creators.map((c) => { const rows = by.get(c.handle); return { ...c, tt: rows ? ttStats(rows) : null }; });
+}
+
+type Profile = { nickname?: string; follower_count?: number; gmv_range?: { formatted_range?: string } } | null;
+type RawMarket = { tt_level: number | null; detail: Profile; market: Profile };
+
+/** One creator's products in our campaigns, and their TikTok profile when Rezekii has read it. */
+export async function tiktokDetail(creatorId: string): Promise<{ products: TtProduct[]; market: Market | null }> {
+  const [c] = (await (await supabaseRest(`aos_creators?id=eq.${creatorId}&select=handle`)).json()) as { handle: string }[];
+  if (!c) return { products: [], market: null };
+  const [rows, found] = await Promise.all([
+    ttRows([c.handle]),
+    supabaseRest(`market_creators?username=eq.${encodeURIComponent(c.handle)}&select=tt_level,detail,market&limit=5`).then((r) => r.json() as Promise<RawMarket[]>),
+  ]);
+  const m = found.find((x) => x.detail?.nickname) ?? found[0];
+  return {
+    products: ttProducts(rows),
+    market: m ? {
+      nickname: m.detail?.nickname ?? m.market?.nickname ?? null,
+      range: m.detail?.gmv_range?.formatted_range ?? m.market?.gmv_range?.formatted_range ?? null,
+      level: m.tt_level ?? null,
+      followers: m.detail?.follower_count ?? m.market?.follower_count ?? null,
+    } : null,
+  };
+}
+
+export async function setWhatsapp(creatorId: string, phone: string | null): Promise<void> {
+  await supabaseRest(`aos_creators?id=eq.${creatorId}`, send("PATCH", { whatsapp: phone }, "return=minimal"));
+}
+
 export async function affiliateData(): Promise<AffiliateData> {
   const [creators, bds, settings] = await Promise.all([
-    allCreators(),
+    allCreators().then(withTikTok),
     supabaseRest("aos_bds?select=id,name,email,active&order=name").then((r) => r.json() as Promise<Bd[]>),
     supabaseRest("aos_settings?select=commission_pct,protection_days,churn_penalty,templates&limit=1").then((r) => r.json() as Promise<Settings[]>),
   ]);

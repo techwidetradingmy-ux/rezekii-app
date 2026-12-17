@@ -5,14 +5,15 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { useDemo } from "@/components/demo";
 import { Sheet } from "@/components/ui";
+import { CreatorDetail, MyCreators, TODO } from "@/components/admin/affiliate-creator";
 import { AffiliateOverview, Ring, Tone as ToneCard } from "@/components/admin/affiliate-overview";
 import { TierBoard } from "@/components/admin/affiliate-tiers";
 import "@/components/admin/affiliate.css";
 import { Guide, Pool, TemplatesPage } from "@/components/admin/affiliate-bd";
 import { Pill, Search, type Tone } from "@/components/admin/bits";
 import { day, when } from "@/components/admin/live-lists";
-import { followDays, IMPORT_COLUMNS, myDay, STAGE_NAME, STAGES, TIERS, tierOf, todoFor, type Tier, type Todo } from "@/modules/affiliate/rules.ts";
-import type { AffiliateData, Contact, Creator, Handover } from "@/modules/affiliate/store.ts";
+import { IMPORT_COLUMNS, myDay, STAGE_NAME, TIERS, tierOf, todoFor, type Tier, type Todo } from "@/modules/affiliate/rules.ts";
+import type { AffiliateData, Creator } from "@/modules/affiliate/store.ts";
 
 const API = "/api/v2/admin/affiliate";
 const TONE: Record<Tier, Tone> = { S: "warn", A: "ok", B: "info", C: "mute", N: "bad" };
@@ -30,15 +31,16 @@ async function post(body: Record<string, unknown>): Promise<Reply> {
 }
 type Done = (r: Reply, message: string) => Promise<boolean>;
 
-const SLUG = { "": "Overview", ranking: "BD Ranking", list: "Affiliates", team: "BD Team", settings: "Settings", today: "Today", pool: "Pool & Links", templates: "Templates", guide: "How It Works" } as const;
+const SLUG = { "": "Overview", ranking: "BD Ranking", list: "Affiliates", team: "BD Team", settings: "Settings", today: "Today", mine: "My Creators", pool: "Pool & Links", templates: "Templates", guide: "How It Works" } as const;
 type Page = (typeof SLUG)[keyof typeof SLUG];
-const BD_PAGES: Page[] = ["Today", "Pool & Links", "Templates", "How It Works"];
+const BD_PAGES: Page[] = ["Today", "My Creators", "Pool & Links", "Templates", "How It Works"];
 /** Heading in two halves (the second is green), then one plain line. */
 const HEAD: Record<Page, [string, string, string]> = {
   Overview: ["How The Whole Team", "Is Doing", "See every BD, every creator and where they get stuck."],
   "BD Ranking": ["Who Is", "Ahead", "Ranked by sales and by videos."],
   Affiliates: ["Every Creator,", "One List", "Filter, check and assign."],
   "BD Team": ["Who Looks After", "Our Creators", "Add a BD, or pause one."],
+  "My Creators": ["My", "Creators", "Everyone this BD looks after. Open one to see everything about them."],
   "Pool & Links": ["Pick A Creator,", "Send A Link.", "Creators with no BD yet. Send one a product link."],
   Templates: ["Ready Messages.", "One Tap To Copy.", "T1 to T5 for every step."],
   Settings: ["The Rules Of", "Affiliate OS", "Commission, protection days and penalty."],
@@ -65,27 +67,35 @@ export function LiveAffiliate() {
     await load();
     return true;
   };
+  // A creator opened from a list shows in place of it; the list stays as it was underneath.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [seen, setSeen] = useState(slug);
+  if (seen !== slug) { setSeen(slug); setOpenId(null); }
+  const show = (id: string) => { setOpenId(id); window.scrollTo({ top: 0 }); };
+  const open = data?.creators.find((c) => c.id === openId);
   const [first, second, lead] = HEAD[page];
   return (
     <div className="aos">
       <div className="aos-in v2-in">
-        <header>
+        {open && data && <CreatorDetail key={open.id} creator={open} data={data} done={done} post={post} onBack={() => setOpenId(null)} />}
+        <header hidden={!!open}>
           <div className="aos-eye">{view} view</div>
           <h1>{first} <span>{second}</span></h1>
           <p className="aos-sub">{lead}</p>
         </header>
         {!data ? <p className="v2-muted">{err ?? "Loading…"}</p> : (
-          <>
+          <div className="aos-in" hidden={!!open}>
             {page === "Overview" && <AffiliateOverview data={data} />}
             {page === "BD Ranking" && <Soon>Sales and video ranking between BDs comes after TikTok sample and sales data is connected.</Soon>}
-            {page === "Affiliates" && <Creators data={data} done={done} />}
-            {page === "Today" && <Today data={data} done={done} />}
+            {page === "Affiliates" && <Creators data={data} done={done} onOpen={show} />}
+            {page === "Today" && <Today data={data} onOpen={show} />}
+            {page === "My Creators" && <MyCreators data={data} onOpen={show} />}
             {page === "BD Team" && <Team data={data} done={done} />}
             {page === "Pool & Links" && <Pool data={data} done={done} post={post} />}
             {page === "Templates" && <TemplatesPage data={data} done={done} post={post} />}
             {page === "How It Works" && <Guide data={data} />}
             {page === "Settings" && <Rules data={data} done={done} />}
-          </>
+          </div>
         )}
       </div>
     </div>
@@ -107,7 +117,7 @@ function download(list: Creator[], bdName: Map<string, string>) {
   URL.revokeObjectURL(url);
 }
 
-function Creators({ data, done }: { data: AffiliateData; done: Done }) {
+function Creators({ data, done, onOpen }: { data: AffiliateData; done: Done; onOpen: (id: string) => void }) {
   const [q, setQ] = useState("");
   const [bd, setBd] = useState("");
   const [tier, setTier] = useState("");
@@ -119,7 +129,6 @@ function Creators({ data, done }: { data: AffiliateData; done: Done }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [limit, setLimit] = useState(PAGE);
   const [sheet, setSheet] = useState<"add" | "import" | null>(null);
-  const [open, setOpen] = useState<Creator | null>(null);
   const bdName = new Map(data.bds.map((b) => [b.id, b.name]));
   const listed = (key: "category" | "region") => [...new Set(data.creators.flatMap((c) => (c[key] ? [c[key]] : [])))].sort();
   const find = q.trim().replace(/^@/, "").toLowerCase();
@@ -183,13 +192,13 @@ function Creators({ data, done }: { data: AffiliateData; done: Done }) {
           <table className="v2-table ad-table">
             <thead><tr>
               <th><input type="checkbox" aria-label="Select all shown" checked={shown.length > 0 && chosen.length === shown.length} onChange={(e) => setPicked(new Set(e.target.checked ? shown.map((c) => c.id) : []))} /></th>
-              <th>Creator</th><th>Tier</th><th>Stage</th><th>Category</th><th className="num">Followers</th><th className="num">Sales this month</th><th>BD</th>
+              <th>Creator</th><th>Tier</th><th>Stage</th><th>Category</th><th className="num">Followers</th><th className="num">Sales this month</th><th className="num">Sales via us</th><th className="num">Videos</th><th>BD</th>
             </tr></thead>
             <tbody>
               {shown.slice(0, limit).map((c) => {
                 const t = tierOf(c.month_gmv, c.joined_on);
                 return (
-                  <tr key={c.id} className="click" onClick={() => setOpen(c)}>
+                  <tr key={c.id} className="click" onClick={() => onOpen(c.id)}>
                     <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select @${c.handle}`} checked={picked.has(c.id)} onChange={() => toggle(c.id)} /></td>
                     <td><button type="button" style={{ all: "unset", cursor: "pointer" }}><b>@{c.handle}</b></button>{c.name && <div className="v2-small">{c.name}</div>}</td>
                     <td>{t ? <Pill tone={TONE[t]}>{t}</Pill> : "—"}</td>
@@ -197,6 +206,8 @@ function Creators({ data, done }: { data: AffiliateData; done: Done }) {
                     <td>{c.category ?? "—"}</td>
                     <td className="num">{num(c.followers)}</td>
                     <td className="num">{rm(c.month_gmv)}</td>
+                    <td className="num">{rm(c.tt?.paid ?? null)}</td>
+                    <td className="num">{num(c.tt?.videos ?? null)}</td>
                     <td className="ad-nowrap">{c.bd_id ? bdName.get(c.bd_id) ?? "—" : <Pill tone="warn">No BD</Pill>}</td>
                   </tr>
                 );
@@ -209,7 +220,6 @@ function Creators({ data, done }: { data: AffiliateData; done: Done }) {
       </section>
       {sheet === "add" && <AddSheet data={data} done={done} onClose={() => setSheet(null)} />}
       {sheet === "import" && <ImportSheet data={data} done={done} onClose={() => setSheet(null)} />}
-      {open && <CreatorSheet creator={data.creators.find((c) => c.id === open.id) ?? open} bdName={bdName} done={done} onClose={() => setOpen(null)} />}
     </>
   );
 }
@@ -284,100 +294,11 @@ function ImportSheet({ data, done, onClose }: { data: AffiliateData; done: Done;
   );
 }
 
-function CreatorSheet({ creator: c, bdName, done, onClose }: { creator: Creator; bdName: Map<string, string>; done: Done; onClose: () => void }) {
-  const [log, setLog] = useState<Handover[] | null>(null);
-  const [talk, setTalk] = useState<Contact[]>([]);
-  const [saved, setSaved] = useState(0);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    fetch(`${API}?creator=${c.id}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("load"))))
-      .then((d: { history: Handover[]; contacts: Contact[] }) => { setLog(d.history); setTalk(d.contacts); })
-      .catch(() => setFailed(true));
-  }, [c.id, saved]);
-  const who = (id: string | null) => (id ? bdName.get(id) ?? "—" : "Nobody");
-  const rows: [string, string][] = [
-    ["Name", c.name ?? "—"], ["Stage", STAGE_NAME[c.stage]], ["Next follow-up", day(c.next_follow_on)], ["Category", c.category ?? "—"], ["Followers", num(c.followers)], ["Level", c.level ? `Lv ${c.level}` : "—"],
-    ["Sales this month", rm(c.month_gmv)], ["Location", c.region ?? "—"], ["WhatsApp", c.whatsapp ? `+${c.whatsapp}` : "—"],
-    ["Joined us", day(c.joined_on)], ["BD", c.bd_id ? `${who(c.bd_id)}, since ${day(c.bd_since)}` : "Nobody"], ["Note", c.note ?? "—"],
-  ];
-  return (
-    <Sheet title={`@${c.handle}`} onClose={onClose}>
-      <dl className="ad-kv">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      <div className="ad-bar">
-        <a className="ad-btn-ghost" href={`https://www.tiktok.com/@${c.handle}`} target="_blank" rel="noreferrer">Open TikTok</a>
-        {c.whatsapp && <a className="ad-btn-ghost" href={`https://wa.me/${c.whatsapp}`} target="_blank" rel="noreferrer">Open WhatsApp</a>}
-      </div>
-      <h3>Record an update</h3>
-      <ContactForm key={`${c.id}-${saved}`} creator={c} done={done} onSaved={() => setSaved((n) => n + 1)} />
-      <h3>Contact log</h3>
-      {!talk.length ? <p className="v2-muted">{log ? "Nothing recorded yet." : failed ? "Couldn't load the log." : "Loading…"}</p> : (
-        <div className="v2-stack" style={{ gap: 6 }}>
-          {talk.map((t, i) => (
-            <div key={i} className="v2-small">
-              {when(t.at)}: <b>{t.channel ? CHANNEL_NAME[t.channel] : "Update"}</b>{t.stage ? `, now ${STAGE_NAME[t.stage]}` : ""}{t.note ? `. ${t.note}` : ""}
-              {t.next_follow_on ? ` (follow up ${day(t.next_follow_on)})` : ""}{t.logged_by ? ` (by ${t.logged_by})` : ""}
-            </div>
-          ))}
-        </div>
-      )}
-      <h3>BD history</h3>
-      {!log ? <p className="v2-muted">{failed ? "Couldn't load the history." : "Loading…"}</p> : !log.length ? <p className="v2-muted">Never assigned.</p> : (
-        <div className="v2-stack" style={{ gap: 6 }}>
-          {log.map((h, i) => <div key={i} className="v2-small">{when(h.at)}: {who(h.from_bd)} → <b>{who(h.to_bd)}</b>{h.changed_by ? ` (by ${h.changed_by})` : ""}</div>)}
-        </div>
-      )}
-    </Sheet>
-  );
-}
-
-const CHANNEL_NAME = { whatsapp: "WhatsApp", tiktok: "TikTok message", other: "Other contact" };
-const TODO: Record<Todo, { name: string; tone: Tone; help: string }> = {
-  follow: { name: "Follow up today", tone: "warn", help: "The date you set has arrived." },
-  checkin: { name: "Check in", tone: "info", help: "S every week, A every 2 weeks." },
-  contact: { name: "To contact", tone: "ok", help: "Assigned, not contacted yet." },
-  risk: { name: "No video yet", tone: "bad", help: "Past the protection days. Another BD can take over." },
-};
-
-function ContactForm({ creator: c, done, onSaved }: { creator: Creator; done: Done; onSaved: () => void }) {
-  const [channel, setChannel] = useState("");
-  const [stage, setStage] = useState<string>(c.stage);
-  const [note, setNote] = useState("");
-  const [next, setNext] = useState(c.next_follow_on && c.next_follow_on > myDay() ? c.next_follow_on : "");
-  const [busy, setBusy] = useState(false);
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    if (await done(await post({ action: "contact", id: c.id, contact: { channel, stage, note, next_follow_on: next } }), "Saved")) onSaved();
-    else setBusy(false);
-  };
-  return (
-    <form className="v2-stack" style={{ gap: 10 }} onSubmit={save}>
-      <label className="v2-small">How you contacted them
-        <select className="np-input" value={channel} onChange={(e) => { setChannel(e.target.value); if (e.target.value && !next) setNext(myDay(new Date(), followDays(tierOf(c.month_gmv, c.joined_on)))); }}>
-          <option value="">No contact, just an update</option>
-          {Object.entries(CHANNEL_NAME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-      </label>
-      <label className="v2-small">Stage
-        <select className="np-input" value={stage} onChange={(e) => setStage(e.target.value)}>
-          {STAGES.map((s) => <option key={s} value={s}>{STAGE_NAME[s]}</option>)}
-        </select>
-      </label>
-      <label className="v2-small">Note<input className="np-input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-      <label className="v2-small">Follow up on<input className="np-input" type="date" min={myDay()} value={next} onChange={(e) => setNext(e.target.value)} /></label>
-      <button type="submit" className="ad-btn-ghost on" disabled={busy}>Save</button>
-    </form>
-  );
-}
-
 /** One BD's day: what is due, where their creators are, and how many wait in the pool. */
-function Today({ data, done }: { data: AffiliateData; done: Done }) {
+function Today({ data, onOpen }: { data: AffiliateData; onOpen: (id: string) => void }) {
   const active = data.bds.filter((b) => b.active);
   const [picked, setPicked] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
   const bd = active.find((b) => b.id === picked) ?? active[0];
-  const bdName = new Map(data.bds.map((b) => [b.id, b.name]));
   if (!bd) return <p className="v2-muted">No active BD yet. Add one under Manager, BD Team.</p>;
   const mine = data.creators.filter((c) => c.bd_id === bd.id);
   const todos = mine.map((c) => ({ c, todo: todoFor(c, data.settings.protection_days) }));
@@ -386,7 +307,6 @@ function Today({ data, done }: { data: AffiliateData; done: Done }) {
   const at = (...stages: string[]) => mine.filter((c) => stages.includes(c.stage)).length;
   const got = (v: number) => (v ? num(v) : "—");
   const unowned = data.creators.filter((c) => !c.bd_id).length;
-  const open = data.creators.find((c) => c.id === openId);
   return (
     <>
       <div className="ad-bar">
@@ -416,14 +336,13 @@ function Today({ data, done }: { data: AffiliateData; done: Done }) {
             <div key={c.id} className="aos-row">
               <span className="aos-av">{tierOf(c.month_gmv, c.joined_on) ?? "·"}</span>
               <div><b>@{c.handle}</b><small>{[...new Set([todo && TODO[todo].name, STAGE_NAME[c.stage], c.category].filter(Boolean))].join(" · ")}</small></div>
-              <button type="button" className="ad-btn-ghost" onClick={() => setOpenId(c.id)}>Open</button>
+              <button type="button" className="ad-btn-ghost" onClick={() => onOpen(c.id)}>Open</button>
             </div>
           ))}
           {!due.length && <p className="v2-muted">{mine.length ? "Nothing due today." : "No creators assigned to this BD yet."}</p>}
         </section>
         <ToneCard tone="dark" tag="Find new creators" value={got(unowned)} note="Creators in the pool with no BD yet" />
       </div>
-      {open && <CreatorSheet key={open.id} creator={open} bdName={bdName} done={done} onClose={() => setOpenId(null)} />}
     </>
   );
 }
