@@ -1,13 +1,14 @@
 import { supabaseRest } from "../../integrations/supabase/rest.ts";
-import type { NewCreator } from "./rules.ts";
+import type { NewContact, NewCreator, Stage } from "./rules.ts";
 
 export type Bd = { id: string; name: string; email: string | null; active: boolean };
-export type Creator = NewCreator & { id: string; bd_id: string | null; bd_since: string | null; created_at: string };
+export type Creator = NewCreator & { id: string; bd_id: string | null; bd_since: string | null; created_at: string; stage: Stage; last_contact_at: string | null; next_follow_on: string | null };
+export type Contact = NewContact & { at: string; bd_id: string | null; logged_by: string | null };
 export type Settings = { commission_pct: number; protection_days: number; churn_penalty: number | null };
 export type Handover = { at: string; from_bd: string | null; to_bd: string | null; changed_by: string | null };
 export type AffiliateData = { creators: Creator[]; bds: Bd[]; settings: Settings };
 
-const COLS = "id,handle,name,category,followers,level,month_gmv,region,whatsapp,joined_on,note,bd_id,bd_since,created_at";
+const COLS = "id,handle,name,category,followers,level,month_gmv,region,whatsapp,joined_on,note,bd_id,bd_since,created_at,stage,last_contact_at,next_follow_on";
 const send = (method: "POST" | "PATCH", body: unknown, prefer = "return=representation"): RequestInit => ({ method, headers: { prefer }, body: JSON.stringify(body) });
 
 /** The database hands out at most 1,000 rows at a time, so the list is read in pages. */
@@ -81,4 +82,17 @@ export async function setBdActive(id: string, active: boolean): Promise<void> {
 
 export async function saveSettings(s: Settings, by: string): Promise<void> {
   await supabaseRest("aos_settings?id=is.true", send("PATCH", { ...s, updated_by: by, updated_at: new Date().toISOString() }, "return=minimal"));
+}
+
+export async function contacts(creatorId: string): Promise<Contact[]> {
+  return (await supabaseRest(`aos_contacts?creator_id=eq.${creatorId}&select=at,bd_id,channel,stage,note,next_follow_on,logged_by&order=at.desc,id.desc&limit=50`)).json();
+}
+
+export async function stageOf(creatorId: string): Promise<Stage | null> {
+  return ((await (await supabaseRest(`aos_creators?id=eq.${creatorId}&select=stage`)).json()) as { stage: Stage }[])[0]?.stage ?? null;
+}
+
+/** The database updates the creator's stage, last contact and follow-up date in the same step. */
+export async function logContact(creatorId: string, c: NewContact, by: string): Promise<void> {
+  await supabaseRest("aos_contacts", send("POST", { creator_id: creatorId, ...c, logged_by: by }, "return=minimal"));
 }

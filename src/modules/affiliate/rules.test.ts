@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf } from "./rules.ts";
+import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor } from "./rules.ts";
 
 test("tiers follow this month's sales", () => {
   assert.deepEqual([100_000, 99_999.99, 10_000, 9_999, 1_000, 999, 0].map((g) => tierOf(g, null)), ["S", "A", "A", "B", "B", "C", "C"]);
@@ -38,4 +38,24 @@ test("a pasted list keeps good rows and reports the rest", () => {
   assert.equal(problems.length, 2);
   assert.equal(readImport("name\nAina").creators.length, 0);
   assert.equal(readImport("handle\tfollowers\naina\t2k").creators[0].followers, 2000);
+});
+
+test("what the BD has to do today", () => {
+  const now = new Date("2026-12-17T06:00:00Z");
+  const c = { stage: "contacted" as const, last_contact_at: "2026-12-10T02:00:00Z", next_follow_on: null, bd_since: "2026-12-01T00:00:00Z", month_gmv: 200_000, joined_on: null };
+  assert.equal(todoFor(c, 30, now), "checkin");
+  assert.equal(todoFor({ ...c, month_gmv: 20_000 }, 30, now), null);
+  assert.equal(todoFor({ ...c, next_follow_on: "2026-12-20" }, 30, now), null);
+  assert.equal(todoFor({ ...c, next_follow_on: "2026-12-17" }, 30, now), "follow");
+  assert.equal(todoFor({ ...c, stage: "new" }, 30, now), "contact");
+  assert.equal(todoFor(c, 16, now), "risk");
+  assert.equal(todoFor({ ...c, stage: "video", month_gmv: null }, 16, now), null);
+});
+
+test("a contact log entry", () => {
+  const now = new Date("2026-12-17T06:00:00Z");
+  assert.deepEqual(readContact({ channel: "whatsapp", stage: "new" }, "new", now), { channel: "whatsapp", stage: "contacted", note: null, next_follow_on: null });
+  assert.deepEqual(readContact({ note: " hi " }, "replied", now), { channel: null, stage: null, note: "hi", next_follow_on: null });
+  assert.ok("error" in readContact({ next_follow_on: "2026-12-16" }, "new", now));
+  assert.ok("error" in readContact({ stage: "gone" }, "new", now));
 });

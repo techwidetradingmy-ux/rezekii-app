@@ -106,3 +106,51 @@ export function readImport(input: string): { creators: NewCreator[]; problems: s
   });
   return { creators, problems };
 }
+
+export const STAGES = ["new", "contacted", "replied", "sample", "showcase", "video", "sale"] as const;
+export type Stage = (typeof STAGES)[number];
+export const STAGE_NAME: Record<Stage, string> = {
+  new: "To contact", contacted: "Contacted", replied: "Replied", sample: "Sample requested", showcase: "In showcase", video: "Video / LIVE", sale: "First sale",
+};
+export const CHANNELS = ["whatsapp", "tiktok", "other"] as const;
+export type Channel = (typeof CHANNELS)[number];
+
+/** Today's date in Malaysia as YYYY-MM-DD, `add` days from now. */
+export const myDay = (now = new Date(), add = 0) => new Date(now.getTime() + (8 * 3_600_000) + add * 86_400_000).toISOString().slice(0, 10);
+
+/** Days between check-ins by tier: S weekly, A every 2 weeks; the others are the BD's choice. */
+const CHECK_IN: Partial<Record<Tier, number>> = { S: 7, A: 14 };
+export const followDays = (tier: Tier | null) => (tier && CHECK_IN[tier]) || 3;
+
+export type Todo = "contact" | "follow" | "checkin" | "risk";
+type Tracked = { stage: Stage; last_contact_at: string | null; next_follow_on: string | null; bd_since: string | null; month_gmv: number | null; joined_on: string | null };
+const daysSince = (iso: string, now: Date) => Math.round((Date.parse(myDay(now)) - Date.parse(myDay(new Date(iso)))) / 86_400_000);
+
+/**
+ * What a creator's BD has to do today, or null. "risk": no video or LIVE within the protection days, so another BD may take over
+ * (shown as a warning; nothing moves by itself).
+ */
+export function todoFor(c: Tracked, protectionDays: number, now = new Date()): Todo | null {
+  if (c.bd_since && c.stage !== "video" && c.stage !== "sale" && daysSince(c.bd_since, now) >= protectionDays) return "risk";
+  if (c.next_follow_on && c.next_follow_on <= myDay(now)) return "follow";
+  if (c.stage === "new") return "contact";
+  const every = CHECK_IN[tierOf(c.month_gmv, c.joined_on, now) ?? "N"];
+  // A date the BD chose wins over the tier's rhythm.
+  if (every && !c.next_follow_on && (!c.last_contact_at || daysSince(c.last_contact_at, now) >= every)) return "checkin";
+  return null;
+}
+
+export type NewContact = { channel: Channel | null; stage: Stage | null; note: string | null; next_follow_on: string | null };
+
+/** One entry for the contact log, from the form. A message that moves a creator off "To contact" marks them Contacted. */
+export function readContact(row: Record<string, unknown>, current: Stage, now = new Date()): NewContact | { error: string } {
+  const value = (k: string) => String(row[k] ?? "").trim();
+  const channel = value("channel") as Channel, next = value("next_follow_on") || null;
+  let stage = value("stage") as Stage | "";
+  if (channel && !CHANNELS.includes(channel)) return { error: "Unknown channel" };
+  if (stage && !STAGES.includes(stage)) return { error: "Unknown stage" };
+  if (next && !realDate(next)) return { error: "Follow-up date must be YYYY-MM-DD" };
+  if (next && next < myDay(now)) return { error: "Follow-up date is in the past" };
+  if (channel && current === "new" && (!stage || stage === "new")) stage = "contacted";
+  return { channel: channel || null, stage: stage && stage !== current ? stage : null, note: text(value("note"), 500), next_follow_on: next };
+}

@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/app/current-user";
 import { actorName, logActivity } from "@/modules/admin/admins.ts";
-import { readCreator, readImport } from "@/modules/affiliate/rules.ts";
-import { addBd, addCreators, affiliateData, assignCreators, history, isActiveBd, saveSettings, setBdActive } from "@/modules/affiliate/store.ts";
+import { readContact, readCreator, readImport } from "@/modules/affiliate/rules.ts";
+import { addBd, addCreators, affiliateData, assignCreators, contacts, history, isActiveBd, logContact, stageOf, saveSettings, setBdActive } from "@/modules/affiliate/store.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -20,19 +20,19 @@ async function admin(req: NextRequest) {
   return user?.role === "admin" ? user : null;
 }
 
-/** Everything on the Affiliate page, or ?creator=<id> for one creator's hand-over history (admins only). */
+/** Everything on the Affiliate page, or ?creator=<id> for one creator's hand-over and contact history (admins only). */
 export async function GET(req: NextRequest) {
   if (!(await admin(req))) return no("Admins only.", 403);
   const id = req.nextUrl.searchParams.get("creator");
   try {
-    if (id) return UUID.test(id) ? NextResponse.json({ history: await history(id) }) : no("Which creator?");
+    if (id) return UUID.test(id) ? NextResponse.json({ history: await history(id), contacts: await contacts(id) }) : no("Which creator?");
     return NextResponse.json(await affiliateData());
   } catch (err) {
     return failed(err);
   }
 }
 
-/** One change: { action: "add" | "import" | "assign" | "bd" | "bd-active" | "settings", ... } (admins only). */
+/** One change: { action: "add" | "import" | "assign" | "bd" | "bd-active" | "settings" | "contact", ... } (admins only). */
 export async function POST(req: NextRequest) {
   const user = await admin(req);
   if (!user) return no("Admins only.", 403);
@@ -63,6 +63,15 @@ export async function POST(req: NextRequest) {
       const moved = await assignCreators(ids, bdId, by);
       if (moved) await logActivity(by, "Creators", `Affiliate OS: ${bdId ? "assigned" : "unassigned"} ${moved} creators`);
       return NextResponse.json({ ok: true, moved });
+    }
+    if (b.action === "contact") {
+      const id = String(b.id ?? "");
+      const stage = UUID.test(id) ? await stageOf(id) : null;
+      if (!stage) return no("Which creator?");
+      const got = readContact((b.contact ?? {}) as Record<string, unknown>, stage);
+      if ("error" in got) return no(got.error);
+      await logContact(id, got, by);
+      return NextResponse.json({ ok: true });
     }
     if (b.action === "bd") {
       const name = String(b.name ?? "").trim().slice(0, 60);
