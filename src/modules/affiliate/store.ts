@@ -2,7 +2,9 @@ import { supabaseRest } from "../../integrations/supabase/rest.ts";
 import { sampleGroup, ttProducts, ttStats, type NewContact, type NewCreator, type Stage, type SampleGroup, type TemplateKey, type Templates, type TtProduct, type TtRow, type TtStats } from "./rules.ts";
 
 export type Bd = { id: string; name: string; email: string | null; active: boolean };
-export type Creator = NewCreator & { id: string; bd_id: string | null; bd_since: string | null; created_at: string; stage: Stage; last_contact_at: string | null; next_follow_on: string | null; tt?: TtStats | null };
+export type Creator = NewCreator & { id: string; bd_id: string | null; bd_since: string | null; created_at: string; stage: Stage; last_contact_at: string | null; next_follow_on: string | null; tt?: TtStats | null; month?: Month | null };
+/** From the daily records: this month so far, and the last whole month (null until the records cover one). */
+export type Month = { since: string; latest: string; paid: number; videos: number; lives: number; last: number | null };
 /** What Rezekii already knows about one creator from TikTok's Creator Marketplace. */
 export type Market = { nickname: string | null; range: string | null; level: number | null; followers: number | null };
 export type Contact = NewContact & { at: string; bd_id: string | null; logged_by: string | null };
@@ -69,13 +71,47 @@ export async function tiktokDetail(creatorId: string): Promise<{ products: TtPro
   };
 }
 
+type RawMonth = { username: string; since: string; latest: string; this_paid: number | string; this_videos: number; this_lives: number; last_paid: number | string | null };
+
+async function months(handles: string[]): Promise<Map<string, Month>> {
+  const out = new Map<string, Month>();
+  for (let i = 0; i < handles.length; i += 500) {
+    const rows = (await (await supabaseRest("rpc/aos_months", send("POST", { p_names: handles.slice(i, i + 500) }))).json()) as RawMonth[];
+    for (const r of rows) out.set(r.username, { since: r.since, latest: r.latest, paid: Number(r.this_paid), videos: r.this_videos, lives: r.this_lives, last: r.last_paid === null ? null : Number(r.last_paid) });
+  }
+  return out;
+}
+
+/** Records that fail to load leave the rest of the page usable. */
+async function withMonths(creators: Creator[]): Promise<Creator[]> {
+  const by = await months(creators.map((c) => c.handle)).catch((err) => { console.error("[affiliate] months", err instanceof Error ? err.message : err); return new Map<string, Month>(); });
+  return creators.map((c) => ({ ...c, month: by.get(c.handle) ?? null }));
+}
+
+/** One creator's daily records, oldest first: the last 31 days. */
+export async function dailyRecords(creatorId: string): Promise<{ day: string; paid: number }[]> {
+  const [c] = (await (await supabaseRest(`aos_creators?id=eq.${creatorId}&select=handle`)).json()) as { handle: string }[];
+  if (!c) return [];
+  const rows = (await (await supabaseRest(`aos_daily?username=eq.${encodeURIComponent(c.handle)}&select=day,paid&order=day.desc&limit=31`)).json()) as { day: string; paid: number | string }[];
+  return rows.reverse().map((r) => ({ day: r.day, paid: Number(r.paid) }));
+}
+
+/** The manager accepts the suggested tier: last month's recorded sales become the creator's monthly sales. */
+export async function useLastMonth(creatorId: string): Promise<boolean> {
+  const [c] = (await (await supabaseRest(`aos_creators?id=eq.${creatorId}&select=handle`)).json()) as { handle: string }[];
+  const last = c ? (await months([c.handle])).get(c.handle)?.last : null;
+  if (last === null || last === undefined) return false;
+  await supabaseRest(`aos_creators?id=eq.${creatorId}`, send("PATCH", { month_gmv: last }, "return=minimal"));
+  return true;
+}
+
 export async function setWhatsapp(creatorId: string, phone: string | null): Promise<void> {
   await supabaseRest(`aos_creators?id=eq.${creatorId}`, send("PATCH", { whatsapp: phone }, "return=minimal"));
 }
 
 export async function affiliateData(): Promise<AffiliateData> {
   const [creators, bds, settings] = await Promise.all([
-    allCreators().then(withTikTok),
+    allCreators().then(withTikTok).then(withMonths),
     supabaseRest("aos_bds?select=id,name,email,active&order=name").then((r) => r.json() as Promise<Bd[]>),
     supabaseRest("aos_settings?select=commission_pct,protection_days,churn_penalty,templates&limit=1").then((r) => r.json() as Promise<Settings[]>),
   ]);

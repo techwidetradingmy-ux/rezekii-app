@@ -25,7 +25,7 @@ const keptDate = (c: Creator) => (c.next_follow_on && c.next_follow_on >= myDay(
 
 type Reply = { error?: string };
 type Act = { done: (r: Reply, message: string) => Promise<boolean>; post: (body: Record<string, unknown>) => Promise<Reply> };
-type Loaded = { history: Handover[]; contacts: Contact[]; tiktok: { products: TtProduct[]; market: Market | null } | null };
+type Loaded = { history: Handover[]; contacts: Contact[]; tiktok: { products: TtProduct[]; market: Market | null } | null; daily: { day: string; paid: number }[] | null };
 
 const Kpi = ({ label, value, note }: { label: string; value: string; note?: string }) => (
   <div className="aos-kpi"><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</div>
@@ -88,6 +88,19 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
   const level = c.level ?? market?.level ?? null;
   const name = c.name ?? market?.nickname ?? null;
   const at = STAGES.indexOf(c.stage);
+  const m = c.month ?? null;
+  const daily = got?.daily ?? [];
+  // Each day's sales is what the total grew by since the record before.
+  const bars = daily.slice(1).map((d, i) => ({ day: d.day, sales: Math.max(d.paid - daily[i].paid, 0) }));
+  const week = bars.slice(-7).reduce((n, b) => n + b.sales, 0);
+  const top = Math.max(...bars.map((b) => b.sales), 1);
+  const now = tierOf(c.month_gmv, c.joined_on);
+  const suggested = m?.last != null ? tierOf(m.last, c.joined_on) : null;
+  const useMonth = async () => {
+    setBusy(true);
+    await done(await post({ action: "use-month", id: c.id }), "Monthly sales updated");
+    setBusy(false);
+  };
   const message = `Hai! Saya ${c.bd_id ? who(c.bd_id) : "[Nama]"} dari Techwide. Kami urus kempen affiliate untuk beberapa jenama yang anda promosi. Boleh kongsi nombor WhatsApp? Kami nak hantar tawaran komisen dan sampel terus kepada anda.`;
   const setStage = async (stage: Stage) => {
     if (stage === c.stage || busy) return;
@@ -138,6 +151,25 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
         <Kpi label="All TikTok sales" value={market?.range ?? "—"} note="Last 30 days, TikTok's range" />
       </div>
       <p className="aos-note">{tt ? `TikTok figures as of ${day(tt.asOf)}.` : "Not in any of our campaigns yet, so there are no TikTok sales figures."}</p>
+      <section className="aos-card">
+        <header><b>This Month</b><span>{m ? `Recorded since ${day(m.since)}, last on ${day(m.latest)}` : ""}</span></header>
+        {!m ? <p className="v2-muted">No daily record yet. It starts once this creator is in one of our campaigns.</p> : (
+          <>
+            <div className="aos-kpis">
+              <Kpi label="Sales" value={rm(m.paid)} note={bars.length ? `Last 7 days ${rm(week)}` : "Counted from the first record"} />
+              <Kpi label="New videos / LIVEs" value={`${m.videos} / ${m.lives}`} note="This month" />
+              <Kpi label="Last month" value={rm(m.last)} note={m.last == null ? "Needs a whole month of records" : "Whole month"} />
+              <Kpi label="Suggested tier" value={suggested ?? "—"} note={suggested ? `Now ${now ?? "none"}` : "After a whole month"} />
+            </div>
+            {bars.length > 0 && (
+              <div className="aos-days" role="img" aria-label="Sales per day">
+                {bars.map((b) => <i key={b.day} title={`${day(b.day)}: ${rm(b.sales)}`} style={{ height: `${Math.max((b.sales / top) * 100, 3)}%` }} />)}
+              </div>
+            )}
+            {suggested && suggested !== now && <button type="button" className="ad-btn-ghost on" disabled={busy} onClick={() => void useMonth()}>Use last month&apos;s sales (tier {suggested})</button>}
+          </>
+        )}
+      </section>
       <div className="aos-two">
         <div className="aos-col">
           <section className="aos-card">

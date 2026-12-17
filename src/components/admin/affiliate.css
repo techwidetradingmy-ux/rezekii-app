@@ -157,3 +157,6 @@
   .aos-sflow { grid-template-columns: 1fr 1fr; }
   .aos-samples { grid-template-columns: 1fr; }
 }
+
+.aos-days { display: flex; align-items: flex-end; gap: 4px; height: 90px; margin: 12px 0; }
+.aos-days i { flex: 1; max-width: 28px; background: #2bb684; border-radius: 4px 4px 0 0; }

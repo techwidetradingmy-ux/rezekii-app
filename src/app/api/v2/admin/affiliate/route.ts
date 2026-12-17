@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/app/current-user";
 import { actorName, logActivity } from "@/modules/admin/admins.ts";
 import { cleanPhone, followDays, myDay, readContact, readCreator, readImport, TEMPLATE_KEYS, tierOf, type TemplateKey } from "@/modules/affiliate/rules.ts";
-import { addBd, addCreators, affiliateData, assignCreators, contacts, claimCreator, history, isActiveBd, logContact, samples, saveTemplate, stageOf, saveSettings, setBdActive, setWhatsapp, tiktokDetail } from "@/modules/affiliate/store.ts";
+import { addBd, addCreators, affiliateData, assignCreators, contacts, claimCreator, dailyRecords, useLastMonth, history, isActiveBd, logContact, samples, saveTemplate, stageOf, saveSettings, setBdActive, setWhatsapp, tiktokDetail } from "@/modules/affiliate/store.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -29,8 +29,8 @@ export async function GET(req: NextRequest) {
     if (id) {
       if (!UUID.test(id)) return no("Which creator?");
       // TikTok figures that fail to load leave the log and history usable.
-      const [log, talk, tiktok] = await Promise.all([history(id), contacts(id), tiktokDetail(id).catch(() => null)]);
-      return NextResponse.json({ history: log, contacts: talk, tiktok });
+      const [log, talk, tiktok, daily] = await Promise.all([history(id), contacts(id), tiktokDetail(id).catch(() => null), dailyRecords(id).catch(() => null)]);
+      return NextResponse.json({ history: log, contacts: talk, tiktok, daily });
     }
     return NextResponse.json(await affiliateData());
   } catch (err) {
@@ -99,6 +99,12 @@ export async function POST(req: NextRequest) {
       const got = readContact((b.contact ?? {}) as Record<string, unknown>, stage);
       if ("error" in got) return no(got.error);
       await logContact(id, got, by);
+      return NextResponse.json({ ok: true });
+    }
+    if (b.action === "use-month") {
+      const id = String(b.id ?? "");
+      if (!UUID.test(id) || !(await useLastMonth(id))) return no("There is no whole month recorded for this creator yet.", 409);
+      await logActivity(by, "Creators", "Affiliate OS: updated a creator's monthly sales from the daily records");
       return NextResponse.json({ ok: true });
     }
     if (b.action === "whatsapp") {

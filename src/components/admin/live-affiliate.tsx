@@ -195,7 +195,7 @@ function Creators({ data, done, onOpen }: { data: AffiliateData; done: Done; onO
           <table className="v2-table ad-table">
             <thead><tr>
               <th><input type="checkbox" aria-label="Select all shown" checked={shown.length > 0 && chosen.length === shown.length} onChange={(e) => setPicked(new Set(e.target.checked ? shown.map((c) => c.id) : []))} /></th>
-              <th>Creator</th><th>Tier</th><th>Stage</th><th>Category</th><th className="num">Followers</th><th className="num">Sales this month</th><th className="num">Sales via us</th><th className="num">Videos</th><th>BD</th>
+              <th>Creator</th><th>Tier</th><th>Stage</th><th>Category</th><th className="num">Followers</th><th className="num">Monthly sales</th><th className="num">This month via us</th><th>Suggested</th><th className="num">All time via us</th><th className="num">Videos</th><th>BD</th>
             </tr></thead>
             <tbody>
               {shown.slice(0, limit).map((c) => {
@@ -209,6 +209,8 @@ function Creators({ data, done, onOpen }: { data: AffiliateData; done: Done; onO
                     <td>{c.category ?? "—"}</td>
                     <td className="num">{num(c.followers)}</td>
                     <td className="num">{rm(c.month_gmv)}</td>
+                    <td className="num">{rm(c.month?.paid ?? null)}</td>
+                    <td>{c.month?.last != null && tierOf(c.month.last, c.joined_on) ? <Pill tone={TONE[tierOf(c.month.last, c.joined_on)!]}>{tierOf(c.month.last, c.joined_on)}</Pill> : "—"}</td>
                     <td className="num">{rm(c.tt?.paid ?? null)}</td>
                     <td className="num">{num(c.tt?.videos ?? null)}</td>
                     <td className="ad-nowrap">{c.bd_id ? bdName.get(c.bd_id) ?? "—" : <Pill tone="warn">No BD</Pill>}</td>
