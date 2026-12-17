@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Icon, type IconName } from "@/components/icons";
+import { Icon } from "@/components/icons";
 import { useDemo } from "@/components/demo";
 import { Sheet } from "@/components/ui";
-import { AffiliateOverview } from "@/components/admin/affiliate-overview";
+import { AffiliateOverview, Ring, TIER_NAME, Tone as ToneCard } from "@/components/admin/affiliate-overview";
 import "@/components/admin/affiliate.css";
 import { Pill, Search, type Tone } from "@/components/admin/bits";
 import { day, when } from "@/components/admin/live-lists";
@@ -28,25 +28,32 @@ async function post(body: Record<string, unknown>): Promise<Reply> {
 }
 type Done = (r: Reply, message: string) => Promise<boolean>;
 
-type Page = "Dashboard" | "Today" | "BD Team" | "Pool & Links" | "Templates" | "Settings";
-const PAGES: [Page, IconName][] = [["Dashboard", "grid"], ["Today", "check"], ["BD Team", "users"], ["Pool & Links", "link"], ["Templates", "doc"], ["Settings", "gear"]];
-const SUB: Record<Page, [string, string]> = {
-  Dashboard: ["Team Dashboard", "How the whole team is doing"],
-  Today: ["Today", "What one BD has to do today"],
-  "BD Team": ["BD Team", "Who looks after our creators"],
-  "Pool & Links": ["Pool & Links", "Creators with no owner, and product links"],
-  Templates: ["Message Templates", "T1 to T5, ready to copy"],
-  Settings: ["Settings", "The rules of Affiliate OS"],
+type View = "Manager" | "BD";
+const PAGES = {
+  Manager: ["Overview", "BD Ranking", "Affiliates", "BD Team", "Pool & Links", "Templates", "Settings"],
+  BD: ["Today", "Pool & Links", "Templates", "How It Works"],
+} as const;
+type Page = (typeof PAGES)[View][number];
+/** Heading in two halves (the second is green), then one plain line. */
+const HEAD: Record<Page, [string, string, string]> = {
+  Overview: ["How The Whole Team", "Is Doing", "See every BD, every creator and where they get stuck."],
+  "BD Ranking": ["Who Is", "Ahead", "Ranked by sales and by videos."],
+  Affiliates: ["Every Creator,", "One List", "Filter, check and assign."],
+  "BD Team": ["Who Looks After", "Our Creators", "Add a BD, or pause one."],
+  "Pool & Links": ["Pick A Creator,", "Send A Link.", "Creators with no owner, and product links."],
+  Templates: ["Ready Messages.", "One Tap To Copy.", "T1 to T5 for every step."],
+  Settings: ["The Rules Of", "Affiliate OS", "Commission, protection days and penalty."],
+  Today: ["What To Do", "Today.", "One BD's day. BD sign-in comes later, so pick the BD here."],
+  "How It Works": ["From Stranger To", "Selling Creator.", "6 steps from first message to first sale."],
 };
-const TABS = [["Overview", "grid"], ["BD Ranking", "star"], ["Affiliates", "users"]] as const;
-const Soon = ({ children }: { children: React.ReactNode }) => <section className="aos-card"><b>Not built yet</b><p className="aos-sub">{children}</p></section>;
+const Soon = ({ children }: { children: React.ReactNode }) => <section className="aos-card"><b>Not built yet</b><p className="aos-note">{children}</p></section>;
 
 export function LiveAffiliate() {
   const { toast } = useDemo();
   const [data, setData] = useState<AffiliateData | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [page, setPage] = useState<Page>("Dashboard");
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>("Overview");
+  const [view, setView] = useState<View>("Manager");
+  const [page, setPage] = useState<Page>("Overview");
   const load = () =>
     fetch(API, { cache: "no-store" })
       .then(async (r) => (r.ok ? setData((await r.json()) as AffiliateData) : setErr(r.status === 403 ? "Sign in with a Techwide admin account to see this page." : "Couldn't load. Please try again.")))
@@ -58,36 +65,52 @@ export function LiveAffiliate() {
     await load();
     return true;
   };
+  const [first, second, lead] = HEAD[page];
   return (
     <div className="aos">
-      <nav className="aos-side" aria-label="Affiliate OS">
-        <div className="aos-brand"><i>R</i><span>Rezekii<small>AFFILIATE OS</small></span></div>
-        {PAGES.map(([name, icon]) => <button key={name} type="button" className={page === name ? "on" : ""} aria-current={page === name ? "page" : undefined} onClick={() => setPage(name)}><Icon name={icon} size={16} /> {name}</button>)}
-        <Link className="aos-back" href="/admin">Back to Admin</Link>
-        <div className="aos-who"><b>Manager View</b>Sees every BD<br /><Link href="/admin">Back to Admin</Link></div>
-      </nav>
-      <div className="aos-main">
-        <div className="aos-in v2-in">
-          <div><h1>{SUB[page][0]}</h1><p className="aos-sub">{SUB[page][1]}</p></div>
-          {page === "Dashboard" && (
-            <div className="aos-tabs" role="tablist">
-              {TABS.map(([name, icon]) => <button key={name} type="button" role="tab" aria-selected={tab === name} className={tab === name ? "on" : ""} onClick={() => setTab(name)}><Icon name={icon} size={15} /> {name}</button>)}
+      <div className="aos-top">
+        <div className="aos-top-in">
+          <div className="aos-brand"><i>R</i>Rezekii <em>Affiliate OS</em></div>
+          <nav className="aos-nav" aria-label="Affiliate OS">
+            {PAGES[view].map((name) => <button key={name} type="button" className={page === name ? "on" : ""} aria-current={page === name ? "page" : undefined} onClick={() => setPage(name)}>{name}</button>)}
+          </nav>
+          <div className="aos-right">
+            <div className="aos-seg" role="group" aria-label="View">
+              {(["Manager", "BD"] as const).map((v) => <button key={v} type="button" className={view === v ? "on" : ""} aria-pressed={view === v} onClick={() => { setView(v); setPage(PAGES[v][0]); }}>{v}</button>)}
             </div>
-          )}
-          {!data ? <p className="v2-muted">{err ?? "Loading…"}</p> : (
-            <>
-              {page === "Dashboard" && tab === "Overview" && <AffiliateOverview data={data} />}
-              {page === "Dashboard" && tab === "BD Ranking" && <Soon>Sales and video ranking between BDs comes after TikTok sample and sales data is connected.</Soon>}
-              {page === "Dashboard" && tab === "Affiliates" && <Creators data={data} done={done} />}
-              {page === "Today" && <Today data={data} done={done} />}
-              {page === "BD Team" && <Team data={data} done={done} />}
-              {page === "Pool & Links" && <Soon>The creator pool and short product links are the next steps.</Soon>}
-              {page === "Templates" && <Soon>The T1 to T5 messages are the next steps.</Soon>}
-              {page === "Settings" && <Rules data={data} done={done} />}
-            </>
-          )}
+            <Link href="/admin">Back to Admin</Link>
+          </div>
         </div>
       </div>
+      <div className="aos-in v2-in">
+        <header>
+          <div className="aos-eye">{view} view</div>
+          <h1>{first} <span>{second}</span></h1>
+          <p className="aos-sub">{lead}</p>
+        </header>
+        {!data ? <p className="v2-muted">{err ?? "Loading…"}</p> : (
+          <>
+            {page === "Overview" && <AffiliateOverview data={data} />}
+            {page === "BD Ranking" && <Soon>Sales and video ranking between BDs comes after TikTok sample and sales data is connected.</Soon>}
+            {page === "Affiliates" && <><TierCards data={data} /><Creators data={data} done={done} /></>}
+            {page === "Today" && <Today data={data} done={done} />}
+            {page === "BD Team" && <Team data={data} done={done} />}
+            {page === "Pool & Links" && <Soon>The creator pool and short product links are the next steps.</Soon>}
+            {page === "Templates" && <Soon>The T1 to T5 messages are the next steps.</Soon>}
+            {page === "How It Works" && <Soon>The 6-step guide is one of the next steps.</Soon>}
+            {page === "Settings" && <Rules data={data} done={done} />}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TierCards({ data }: { data: AffiliateData }) {
+  const count = (t: Tier) => data.creators.filter((c) => tierOf(c.month_gmv, c.joined_on) === t).length;
+  return (
+    <div className="aos-grid4">
+      {([["S", "green"], ["A", "purple"], ["N", "amber"], ["C", "red"]] as const).map(([t, tone]) => <ToneCard key={t} tone={tone} tag={`${t} · ${TIER_NAME[t][0]}`} value={count(t) ? num(count(t)) : "—"} note={TIER_NAME[t][1]} />)}
     </div>
   );
 }
@@ -338,17 +361,21 @@ function ContactForm({ creator: c, done, onSaved }: { creator: Creator; done: Do
   );
 }
 
-/** One BD's day: who to follow up, check in with or contact first, and where their creators are. */
+/** One BD's day: what is due, where their creators are, and how many wait in the pool. */
 function Today({ data, done }: { data: AffiliateData; done: Done }) {
   const active = data.bds.filter((b) => b.active);
   const [picked, setPicked] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const bd = active.find((b) => b.id === picked) ?? active[0];
   const bdName = new Map(data.bds.map((b) => [b.id, b.name]));
-  if (!bd) return <p className="v2-muted">No active BD yet. Add one under BD team.</p>;
+  if (!bd) return <p className="v2-muted">No active BD yet. Add one under Manager, BD Team.</p>;
   const mine = data.creators.filter((c) => c.bd_id === bd.id);
   const todos = mine.map((c) => ({ c, todo: todoFor(c, data.settings.protection_days) }));
+  const due = (Object.keys(TODO) as Todo[]).flatMap((kind) => todos.filter((t) => t.todo === kind));
   const contacted = mine.filter((c) => c.last_contact_at && myDay(new Date(c.last_contact_at)) === myDay()).length;
+  const at = (...stages: string[]) => mine.filter((c) => stages.includes(c.stage)).length;
+  const got = (v: number) => (v ? num(v) : "—");
+  const unowned = data.creators.filter((c) => !c.bd_id).length;
   const open = data.creators.find((c) => c.id === openId);
   return (
     <>
@@ -356,27 +383,36 @@ function Today({ data, done }: { data: AffiliateData; done: Done }) {
         <select className="np-input" style={{ width: "auto" }} aria-label="BD" value={bd.id} onChange={(e) => setPicked(e.target.value)}>
           {active.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
-        <span className="v2-small"><b>{mine.length}</b> creators, <b>{contacted}</b> contacted today</span>
+        <span className="v2-small"><b>{mine.length}</b> creators, <b>{due.length}</b> to do today</span>
       </div>
-      <div className="v2-chips ad-chips">
-        {STAGES.map((s) => <span key={s} className="v2-chip">{STAGE_NAME[s]} <b>{mine.filter((c) => c.stage === s).length}</b></span>)}
+      <section className="aos-card">
+        <div className="aos-rings">
+          <Ring label="Contacted today" value={got(contacted)} />
+          <Ring label="Samples" value={got(at("sample", "showcase"))} />
+          <Ring label="Videos" value={got(at("video", "sale"))} />
+          <Ring label="Sales (RM)" value="—" />
+        </div>
+      </section>
+      <div className="aos-grid4">
+        <ToneCard tone="amber" tag="Sample requested" value={got(at("sample"))} note="Approve in Partner Center" />
+        <ToneCard tone="purple" tag="In showcase" value={got(at("showcase"))} note="Added our product" />
+        <ToneCard tone="red" tag="No video yet" value={got(todos.filter((t) => t.todo === "risk").length)} note={`Past ${data.settings.protection_days} days`} />
+        <ToneCard tone="green" tag="Video done" value={got(at("video", "sale"))} note="Video or LIVE" />
       </div>
-      {(Object.keys(TODO) as Todo[]).map((kind) => {
-        const list = todos.filter((t) => t.todo === kind).map((t) => t.c);
-        if (!list.length) return null;
-        return (
-          <section key={kind} className="v2-card v2-stack" style={{ gap: 8 }}>
-            <div className="ad-bar"><Pill tone={TODO[kind].tone}>{TODO[kind].name}</Pill><b>{list.length}</b><span className="v2-small">{TODO[kind].help}</span></div>
-            {list.slice(0, PAGE).map((c) => (
-              <div key={c.id} className="ad-bar">
-                <span style={{ flex: "1 1 200px" }}><b>@{c.handle}</b><span className="v2-small"> {[c.name, STAGE_NAME[c.stage], c.category].filter(Boolean).join(" · ")}</span></span>
-                <button type="button" className="ad-btn-ghost" onClick={() => setOpenId(c.id)}>Open</button>
-              </div>
-            ))}
-          </section>
-        );
-      })}
-      {!todos.some((t) => t.todo) && <p className="v2-muted">{mine.length ? "Nothing due today." : "No creators assigned to this BD yet."}</p>}
+      <div className="aos-two">
+        <section className="aos-card">
+          <header><b>Do Next</b><span>{due.length} waiting</span></header>
+          {due.slice(0, PAGE).map(({ c, todo }) => (
+            <div key={c.id} className="aos-row">
+              <span className="aos-av">{tierOf(c.month_gmv, c.joined_on) ?? "·"}</span>
+              <div><b>@{c.handle}</b><small>{[...new Set([todo && TODO[todo].name, STAGE_NAME[c.stage], c.category].filter(Boolean))].join(" · ")}</small></div>
+              <button type="button" className="ad-btn-ghost" onClick={() => setOpenId(c.id)}>Open</button>
+            </div>
+          ))}
+          {!due.length && <p className="v2-muted">{mine.length ? "Nothing due today." : "No creators assigned to this BD yet."}</p>}
+        </section>
+        <ToneCard tone="dark" tag="Find new creators" value={got(unowned)} note="Creators in the pool with no BD yet" />
+      </div>
       {open && <CreatorSheet key={open.id} creator={open} bdName={bdName} done={done} onClose={() => setOpenId(null)} />}
     </>
   );
