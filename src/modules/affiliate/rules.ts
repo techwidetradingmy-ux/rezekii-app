@@ -1,0 +1,108 @@
+/** Affiliate OS rules with no database in them, shared by the server, the screen and the tests. */
+
+export type Tier = "S" | "A" | "B" | "C" | "N";
+export const NEW_DAYS = 45;
+
+/**
+ * The creator's tier from this month's sales (owner, 17 Dec 2026). N: the first 45 days with us, when the join date is known.
+ * No sales figure yet means no tier, never a guess.
+ */
+export function tierOf(monthGmv: number | null, joinedOn: string | null, now = new Date()): Tier | null {
+  if (joinedOn) {
+    const days = Math.floor((now.getTime() - Date.parse(`${joinedOn}T00:00:00+08:00`)) / 86_400_000);
+    if (days >= 0 && days < NEW_DAYS) return "N";
+  }
+  if (monthGmv === null) return null;
+  return monthGmv >= 100_000 ? "S" : monthGmv >= 10_000 ? "A" : monthGmv >= 1_000 ? "B" : "C";
+}
+
+/** "@Name", a profile link or "name " all become "name"; null when it isn't a TikTok username. */
+export function cleanHandle(value: unknown): string | null {
+  const h = String(value ?? "").trim().replace(/^https?:\/\/(www\.)?tiktok\.com\//i, "").replace(/[/?#].*$/, "").replace(/^@/, "").toLowerCase();
+  return /^[a-z0-9._]{2,30}$/.test(h) ? h : null;
+}
+
+/** A Malaysian or international number as digits with the country code; null when it can't be one. */
+export function cleanPhone(value: unknown): string | null {
+  let d = String(value ?? "").replace(/\D/g, "");
+  if (d.startsWith("0")) d = `6${d}`;
+  return d.length >= 9 && d.length <= 15 ? d : null;
+}
+
+/** 12,500 / RM12.5k / 1.2M as a number; null when empty or unreadable. */
+export function amount(value: unknown): number | null {
+  const m = String(value ?? "").trim().replace(/,/g, "").match(/^(?:rm\s*)?(\d+(?:\.\d+)?)\s*([km])?$/i);
+  if (!m) return null;
+  return Number(m[1]) * (m[2]?.toLowerCase() === "m" ? 1_000_000 : m[2] ? 1_000 : 1);
+}
+
+export type NewCreator = {
+  handle: string; name: string | null; category: string | null; followers: number | null; level: number | null;
+  month_gmv: number | null; region: string | null; whatsapp: string | null; joined_on: string | null; note: string | null;
+};
+
+const text = (v: unknown, max = 120) => String(v ?? "").trim().slice(0, max) || null;
+
+/** One creator from a form or a file row. A filled value that can't be read is an error, not silently dropped. */
+export function readCreator(row: Record<string, unknown>): NewCreator | { error: string } {
+  const handle = cleanHandle(row.handle);
+  if (!handle) return { error: "TikTok username is missing or not valid" };
+  const filled = (k: string) => String(row[k] ?? "").trim() !== "";
+  const followers = amount(row.followers), gmv = amount(row.month_gmv), phone = cleanPhone(row.whatsapp);
+  const level = filled("level") ? Number(String(row.level).trim().replace(/^lv\.?\s*/i, "")) : null;
+  const joined = String(row.joined_on ?? "").trim() || null;
+  if (filled("followers") && followers === null) return { error: "followers is not a number" };
+  if (filled("month_gmv") && gmv === null) return { error: "monthly sales is not a number" };
+  if (level !== null && !(Number.isInteger(level) && level >= 1 && level <= 8)) return { error: "level must be 1 to 8" };
+  if (filled("whatsapp") && !phone) return { error: "WhatsApp number is not valid" };
+  if (joined && !realDate(joined)) return { error: "joined date must be YYYY-MM-DD" };
+  return {
+    handle, name: text(row.name), category: text(row.category, 60), followers: followers === null ? null : Math.round(followers), level,
+    month_gmv: gmv, region: text(row.region, 60), whatsapp: phone, joined_on: joined, note: text(row.note, 500),
+  };
+}
+
+function realDate(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const t = Date.parse(`${s}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().startsWith(s);
+}
+
+export const IMPORT_COLUMNS = ["handle", "name", "category", "followers", "level", "month_gmv", "region", "whatsapp", "joined_on", "note"] as const;
+
+/** Splits CSV or a paste from a spreadsheet (tabs), with quoted cells. */
+export function splitRows(input: string): string[][] {
+  const src = input.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  const sep = src.split("\n")[0].includes("\t") ? "\t" : ",";
+  const rows: string[][] = [];
+  let row: string[] = [], cell = "", quoted = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (src[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = false;
+    } else if (c === '"' && !cell) quoted = true;
+    else if (c === sep) { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  row.push(cell);
+  rows.push(row);
+  return rows.filter((r) => r.some((v) => v.trim()));
+}
+
+/** A pasted list: the first line names the columns. Repeats inside the paste are reported, the first one is kept. */
+export function readImport(input: string): { creators: NewCreator[]; problems: string[] } {
+  const [head, ...body] = splitRows(input);
+  const cols = (head ?? []).map((h) => h.trim().toLowerCase());
+  if (!cols.includes("handle")) return { creators: [], problems: ['The first line must name the columns, including "handle".'] };
+  const creators: NewCreator[] = [], problems: string[] = [], seen = new Set<string>();
+  body.forEach((cells, i) => {
+    const got = readCreator(Object.fromEntries(cols.map((c, j) => [c, cells[j] ?? ""])));
+    if ("error" in got) problems.push(`Row ${i + 2}: ${got.error}`);
+    else if (seen.has(got.handle)) problems.push(`Row ${i + 2}: @${got.handle} is in the list twice`);
+    else { seen.add(got.handle); creators.push(got); }
+  });
+  return { creators, problems };
+}

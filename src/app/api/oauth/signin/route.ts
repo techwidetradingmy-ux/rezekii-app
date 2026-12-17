@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 export const dynamic = "force-dynamic";
 
 /** Connecting an AI app while signed out: the request is kept while she signs in, then /oauth/continue brings her back to Allow. */
-export const OAUTH_COOKIE = "rz_oauth";
+const OAUTH_COOKIE = "rz_oauth";
 
 export function GET(req: NextRequest) {
   const q = req.nextUrl.search.slice(1);
