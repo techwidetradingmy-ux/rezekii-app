@@ -8,7 +8,7 @@ import { SUPPORT } from "@/lib/support";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { useDemo } from "./demo";
 import { Portal, Sheet } from "./ui";
@@ -18,7 +18,7 @@ import { ACCOUNT_TABS, OPEN_ACCOUNT_MENU, tabFor } from "@/lib/account-tabs";
 import { useSideScroll } from "./side-scroll";
 import { useScrollMemory } from "@/lib/keep";
 import { BetaWait } from "./beta-wait";
-import { ACCOUNT, HOME, MENUS, pageFor, sectionFor, type AppKind } from "@/lib/menus";
+import { ACCOUNT, HOME, MENUS, pageFor, sectionFor, type AppKind, type Section } from "@/lib/menus";
 import { CREATOR, MY_SAMPLES, REFERRAL_REWARD, SELLER } from "@/lib/mock";
 import { useUnreadNotes } from "@/lib/live-notes";
 import { useNoteChime } from "@/lib/note-chime";
@@ -291,9 +291,15 @@ export function Shell({ app, children, banner }: { app: AppKind; children: React
                 {/* Desktop (owner, 31 Oct 2026): pointing at a section lists its pages, so any page is one click away. */}
                 {s.pages.length > 1 && (
                   <span className="v2-mi-drop" role="menu" aria-label={t("{section} pages", { section: t(s.label) })}>
-                    {s.pages.map(([href, label]) => (
-                      <Link key={href} href={href} role="menuitem" className={page === href ? "on" : undefined}>{t(label)}<AiSpark label={label} /></Link>
-                    ))}
+                    {s.pages.map(([href, label], i) => {
+                      const group = s.groups?.find((g) => g.from === i);
+                      return (
+                        <Fragment key={href}>
+                          {group && <span className="v2-mi-group" role="presentation">{t(group.label)}</span>}
+                          <Link href={href} role="menuitem" className={page === href ? "on" : undefined}>{t(label)}<AiSpark label={label} /></Link>
+                        </Fragment>
+                      );
+                    })}
                   </span>
                 )}
               </span>
@@ -350,11 +356,19 @@ export function Shell({ app, children, banner }: { app: AppKind; children: React
       {section && section.pages.length > 1 && (
         <div className="v2-subwrap">
           <nav ref={subRef} className="site-wrap sub-menu nv-noscroll" aria-label={t("{section} pages", { section: t(section.label) })}>
-            {section.pages.map(([href, label]) => (
+            {groupPages(section, page).map(([href, label]) => (
               <Link key={href} href={href} className={page === href ? "on" : undefined} aria-current={page === href ? "page" : undefined}>
                 {t(label)}<AiSpark label={label} />
               </Link>
             ))}
+            {section.groups && (
+              <span className="v2-subgroups">
+                {section.groups.map((g) => {
+                  const on = groupPages(section, page).includes(section.pages[g.from]);
+                  return <Link key={g.label} href={section.pages[g.from][0]} data-group className={on ? "pick" : undefined} aria-current={on ? "true" : undefined}>{t(g.label)}</Link>;
+                })}
+              </span>
+            )}
           </nav>
         </div>
       )}
@@ -440,6 +454,14 @@ export function Shell({ app, children, banner }: { app: AppKind; children: React
       )}
     </>
   );
+}
+
+/** A section split into groups shows only the open page's group in its sub-menu. */
+function groupPages(section: Section, page: string | null): [string, string][] {
+  if (!section.groups) return section.pages;
+  const at = Math.max(0, section.pages.findIndex(([h]) => h === page));
+  const i = section.groups.findLastIndex((g) => g.from <= at);
+  return section.pages.slice(section.groups[i].from, section.groups[i + 1]?.from);
 }
 
 /** Pages made by Rezekii AI; they get the AI mark in every menu, on phones and desktop (owner, 30 Oct 2026). */

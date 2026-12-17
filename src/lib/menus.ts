@@ -1,7 +1,7 @@
 import type { IconName } from "@/components/icons";
 
 /** One feature, one section: each top-menu item holds all of its pages as a sub-menu (blueprint 5.1). */
-export type Section = { href: string; label: string; icon: IconName; pages: [string, string][] };
+export type Section = { href: string; label: string; icon: IconName; pages: [string, string][]; groups?: { label: string; from: number }[] };
 export type AppKind = "creator" | "seller" | "admin";
 
 export const MENUS: Record<AppKind, Section[]> = {
@@ -38,7 +38,12 @@ export const MENUS: Record<AppKind, Section[]> = {
       pages: [["/admin/business", "My Merchants & Creators"], ["/admin/business/performance", "Live Performance"], ["/admin/business/open", "Open Campaigns"], ["/admin/business/custom", "Custom Service"]],
     },
     { href: "/admin/posting", label: "Posting", icon: "send", pages: [["/admin/posting", "Calendar"], ["/admin/posting/drafts", "Drafts"], ["/admin/posting/accounts", "TikTok Accounts"], ["/admin/posting/stats", "Video Stats"], ["/admin/posting/numbers", "Community Numbers"]] },
-    { href: "/admin/affiliate", label: "Affiliate", icon: "link", pages: [] },
+    // Affiliate OS keeps the admin menu (owner, 17 Dec 2026): Manager and BD are two groups, switched at the end of the sub-menu.
+    {
+      href: "/admin/affiliate", label: "Affiliate", icon: "link",
+      pages: [["/admin/affiliate", "Overview"], ["/admin/affiliate/ranking", "BD Ranking"], ["/admin/affiliate/list", "Affiliates"], ["/admin/affiliate/team", "BD Team"], ["/admin/affiliate/settings", "Settings"], ["/admin/affiliate/today", "Today"], ["/admin/affiliate/pool", "Pool & Links"], ["/admin/affiliate/templates", "Templates"], ["/admin/affiliate/guide", "How It Works"]],
+      groups: [{ label: "Manager", from: 0 }, { label: "BD", from: 5 }],
+    },
     { href: "/admin/users", label: "Users", icon: "users", pages:[["/admin/users", "Review"], ["/admin/users/sellers", "Sellers"], ["/admin/users/creators", "Creators"], ["/admin/users/access", "Admin Access"]] },
     { href: "/admin/growth", label: "Growth", icon: "gift", pages: [["/admin/growth", "Missions"], ["/admin/growth/progress", "Progress per Person"], ["/admin/growth/referrals", "Referrals"], ["/admin/growth/waitlist", "AI Video Waitlist"]] },
     { href: "/admin/accounts", label: "Accounts", icon: "wallet", pages: [["/admin/accounts", "Ledger"], ["/admin/accounts/reconcile", "Reconciliation"]] },

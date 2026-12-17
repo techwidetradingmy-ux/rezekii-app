@@ -1,23 +1,8 @@
-/* Affiliate OS in the Rezekii homepage style (owner, 17 Dec 2026). It covers the admin shell; sheets and toasts stay above. */
-.aos { position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: #f5fdf7; color: #0d1117;
-  --bg: #f5fdf7; --surface: #fff; --surface2: #f1f8f4; --text: #0d1117; --body: #4a5568; --muted: #6b7785; --border: #d8f0e4; --line: #e6f4ec; --gink: #009a5c; --gsoft: rgba(0, 192, 115, .09); }
+/* Affiliate OS in the Rezekii homepage style (owner, 17 Dec 2026), inside the admin menu. */
+.aos { color: var(--text);
+  --line: #e6f4ec; --border: #d8f0e4; --muted: #6b7785; --gink: #009a5c; }
 
-.aos-top { position: sticky; top: 0; z-index: 5; background: rgba(245, 253, 247, .95); border-bottom: 1px solid var(--line); }
-.aos-top-in { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px 18px; }
-.aos-brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 17px; }
-.aos-brand i { width: 30px; height: 30px; border-radius: 9px; background: #fff; box-shadow: 0 4px 12px -4px rgba(0, 80, 50, .35); display: grid; place-items: center; color: #00c073; font-style: normal; font-weight: 900; }
-.aos-brand em { font-style: normal; font-size: 11px; color: #007a47; background: #00c07317; border-radius: 99px; padding: 3px 9px; }
-.aos-nav { display: flex; flex-wrap: wrap; gap: 2px; }
-.aos-nav button, .aos-seg button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 99px; white-space: nowrap; }
-.aos-nav button { font-weight: 700; font-size: 13.5px; padding: 7px 11px; }
-.aos-nav button.on { background: #00c073; color: #fff; }
-.aos-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
-.aos-right a { font-size: 13px; font-weight: 700; color: #007a47; white-space: nowrap; }
-.aos-seg { display: flex; background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 3px; }
-.aos-seg button { font-weight: 800; font-size: 12px; padding: 6px 13px; color: var(--muted); }
-.aos-seg button.on { background: #0d1117; color: #fff; }
-
-.aos-in { max-width: 1100px; margin: 0 auto; padding: 24px 18px 48px; display: flex; flex-direction: column; gap: 14px; }
+.aos-in { display: flex; flex-direction: column; gap: 14px; }
 .aos-eye { font-size: 11px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #009a5c; }
 .aos h1 { margin: 6px 0 4px; font-size: clamp(27px, 4.6vw, 40px); line-height: 1.06; letter-spacing: -.02em; font-weight: 800; }
 .aos h1 span { color: #00c073; }
@@ -68,10 +53,38 @@
 .aos-rings small { display: block; color: var(--muted); font-size: 12px; }
 
 @media (max-width: 800px) {
-  .aos-nav { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; }
-  .aos-in { padding: 18px 12px 40px; }
   .aos-two { grid-template-columns: 1fr; }
   .aos-grid4 { grid-template-columns: 1fr 1fr; }
   .aos-fun { grid-template-columns: 96px 1fr 34px 42px; }
   .aos-ring { width: 58px; height: 58px; border-width: 6px; font-size: 14px; }
+}
+
+/* Affiliates: the filter row and the tier board (the owner's design, 17 Dec 2026). */
+.aos-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.aos-filter { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 13px; height: 42px; border: 1px solid var(--border); border-radius: 12px; background: #fff; font-size: 13px; font-weight: 700; color: var(--muted); }
+.aos-filter.on { border-color: #00c073; }
+.aos-filter select { border: 0; background: transparent; font: inherit; font-weight: 800; color: #0d1117; max-width: 150px; cursor: pointer; }
+.aos-export { margin-left: auto; }
+.aos-tiers { display: grid; grid-template-columns: 200px repeat(5, 1fr); gap: 12px; align-items: stretch; }
+.aos-donut { width: 190px; height: 190px; align-self: center; justify-self: center; border-radius: 50%; display: grid; place-items: center; }
+.aos-donut div { width: 132px; height: 132px; border-radius: 50%; background: #fff; display: grid; place-content: center; text-align: center; }
+.aos-donut b { font-size: 30px; line-height: 1.1; }
+.aos-donut small { color: var(--muted); font-size: 12px; font-weight: 700; }
+.aos-tier { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 10px; border: 1px solid; border-radius: 18px; font: inherit; color: #0d1117; text-align: center; cursor: pointer; }
+.aos-tier svg { margin-bottom: 4px; }
+.aos-tier > b { font-size: 16px; }
+.aos-tier strong { font-size: 30px; line-height: 1.15; }
+.aos-tier small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.aos-tier em { margin-top: auto; font-style: normal; font-size: 12px; font-weight: 800; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+.aos-tier.S { background: linear-gradient(160deg, #2a210f, #0e1a14 60%); border-color: #c9a23f; color: #fff; }
+.aos-tier.S strong { color: #f6d77a; }
+.aos-tier.S small, .aos-tier.S em { color: #cdb368; }
+.aos-tier.A { background: #effcf5; border-color: #9fe5c2; }
+.aos-tier.B { background: #eef3ff; border-color: #bccbf6; }
+.aos-tier.C { background: #f7f9f8; border-color: #e3e9e6; }
+.aos-tier.N { background: #fff9ec; border-color: #f0d49a; }
+.aos-tier.on { outline: 3px solid #00c073; outline-offset: 2px; }
+@media (max-width: 1000px) {
+  .aos-tiers { grid-template-columns: repeat(2, 1fr); }
+  .aos-donut { grid-column: 1 / -1; }
 }

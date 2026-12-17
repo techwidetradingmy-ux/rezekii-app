@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { useDemo } from "@/components/demo";
 import { Sheet } from "@/components/ui";
-import { AffiliateOverview, Ring, TIER_NAME, Tone as ToneCard } from "@/components/admin/affiliate-overview";
+import { AffiliateOverview, Ring, Tone as ToneCard } from "@/components/admin/affiliate-overview";
+import { TierBoard } from "@/components/admin/affiliate-tiers";
 import "@/components/admin/affiliate.css";
 import { Pill, Search, type Tone } from "@/components/admin/bits";
 import { day, when } from "@/components/admin/live-lists";
@@ -28,12 +29,9 @@ async function post(body: Record<string, unknown>): Promise<Reply> {
 }
 type Done = (r: Reply, message: string) => Promise<boolean>;
 
-type View = "Manager" | "BD";
-const PAGES = {
-  Manager: ["Overview", "BD Ranking", "Affiliates", "BD Team", "Pool & Links", "Templates", "Settings"],
-  BD: ["Today", "Pool & Links", "Templates", "How It Works"],
-} as const;
-type Page = (typeof PAGES)[View][number];
+const SLUG = { "": "Overview", ranking: "BD Ranking", list: "Affiliates", team: "BD Team", settings: "Settings", today: "Today", pool: "Pool & Links", templates: "Templates", guide: "How It Works" } as const;
+type Page = (typeof SLUG)[keyof typeof SLUG];
+const BD_PAGES: Page[] = ["Today", "Pool & Links", "Templates", "How It Works"];
 /** Heading in two halves (the second is green), then one plain line. */
 const HEAD: Record<Page, [string, string, string]> = {
   Overview: ["How The Whole Team", "Is Doing", "See every BD, every creator and where they get stuck."],
@@ -52,8 +50,9 @@ export function LiveAffiliate() {
   const { toast } = useDemo();
   const [data, setData] = useState<AffiliateData | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [view, setView] = useState<View>("Manager");
-  const [page, setPage] = useState<Page>("Overview");
+  const slug = usePathname().split("/")[3] ?? "";
+  const page: Page = SLUG[slug as keyof typeof SLUG] ?? "Overview";
+  const view = BD_PAGES.includes(page) ? "BD" : "Manager";
   const load = () =>
     fetch(API, { cache: "no-store" })
       .then(async (r) => (r.ok ? setData((await r.json()) as AffiliateData) : setErr(r.status === 403 ? "Sign in with a Techwide admin account to see this page." : "Couldn't load. Please try again.")))
@@ -68,20 +67,6 @@ export function LiveAffiliate() {
   const [first, second, lead] = HEAD[page];
   return (
     <div className="aos">
-      <div className="aos-top">
-        <div className="aos-top-in">
-          <div className="aos-brand"><i>R</i>Rezekii <em>Affiliate OS</em></div>
-          <nav className="aos-nav" aria-label="Affiliate OS">
-            {PAGES[view].map((name) => <button key={name} type="button" className={page === name ? "on" : ""} aria-current={page === name ? "page" : undefined} onClick={() => setPage(name)}>{name}</button>)}
-          </nav>
-          <div className="aos-right">
-            <div className="aos-seg" role="group" aria-label="View">
-              {(["Manager", "BD"] as const).map((v) => <button key={v} type="button" className={view === v ? "on" : ""} aria-pressed={view === v} onClick={() => { setView(v); setPage(PAGES[v][0]); }}>{v}</button>)}
-            </div>
-            <Link href="/admin">Back to Admin</Link>
-          </div>
-        </div>
-      </div>
       <div className="aos-in v2-in">
         <header>
           <div className="aos-eye">{view} view</div>
@@ -92,7 +77,7 @@ export function LiveAffiliate() {
           <>
             {page === "Overview" && <AffiliateOverview data={data} />}
             {page === "BD Ranking" && <Soon>Sales and video ranking between BDs comes after TikTok sample and sales data is connected.</Soon>}
-            {page === "Affiliates" && <><TierCards data={data} /><Creators data={data} done={done} /></>}
+            {page === "Affiliates" && <Creators data={data} done={done} />}
             {page === "Today" && <Today data={data} done={done} />}
             {page === "BD Team" && <Team data={data} done={done} />}
             {page === "Pool & Links" && <Soon>The creator pool and short product links are the next steps.</Soon>}
@@ -106,13 +91,19 @@ export function LiveAffiliate() {
   );
 }
 
-function TierCards({ data }: { data: AffiliateData }) {
-  const count = (t: Tier) => data.creators.filter((c) => tierOf(c.month_gmv, c.joined_on) === t).length;
-  return (
-    <div className="aos-grid4">
-      {([["S", "green"], ["A", "purple"], ["N", "amber"], ["C", "red"]] as const).map(([t, tone]) => <ToneCard key={t} tone={tone} tag={`${t} · ${TIER_NAME[t][0]}`} value={count(t) ? num(count(t)) : "—"} note={TIER_NAME[t][1]} />)}
-    </div>
-  );
+const RANGES: [string, string, number, number][] = [["100k", "RM 100K and up", 100_000, Infinity], ["10k", "RM 10K to 100K", 10_000, 100_000], ["1k", "RM 1K to 10K", 1_000, 10_000], ["0", "Under RM 1K", 0, 1_000]];
+const inRange = (n: number | null, key: string) => RANGES.some(([k, , from, to]) => k === key && n !== null && n >= from && n < to);
+
+/** The rows on screen as a spreadsheet file. A cell that starts like a formula is kept as text. */
+function download(list: Creator[], bdName: Map<string, string>) {
+  const cell = (v: unknown) => { const s = String(v ?? ""); return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
+  const rows = [[...IMPORT_COLUMNS, "stage", "bd"], ...list.map((c) => [...IMPORT_COLUMNS.map((k) => c[k]), STAGE_NAME[c.stage], c.bd_id ? bdName.get(c.bd_id) : ""])];
+  const url = URL.createObjectURL(new Blob(["\uFEFF" + rows.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `affiliates-${myDay()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 function Creators({ data, done }: { data: AffiliateData; done: Done }) {
@@ -120,19 +111,36 @@ function Creators({ data, done }: { data: AffiliateData; done: Done }) {
   const [bd, setBd] = useState("");
   const [tier, setTier] = useState("");
   const [category, setCategory] = useState("");
+  const [level, setLevel] = useState("");
+  const [posted, setPosted] = useState("");
+  const [range, setRange] = useState("");
+  const [region, setRegion] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [limit, setLimit] = useState(PAGE);
   const [sheet, setSheet] = useState<"add" | "import" | null>(null);
   const [open, setOpen] = useState<Creator | null>(null);
   const bdName = new Map(data.bds.map((b) => [b.id, b.name]));
-  const categories = [...new Set(data.creators.flatMap((c) => (c.category ? [c.category] : [])))].sort();
+  const listed = (key: "category" | "region") => [...new Set(data.creators.flatMap((c) => (c[key] ? [c[key]] : [])))].sort();
   const find = q.trim().replace(/^@/, "").toLowerCase();
-  const shown = data.creators.filter((c) =>
+  // Everything but the tier, so the tier cards count what the other filters leave.
+  const matched = data.creators.filter((c) =>
     (!find || `${c.handle} ${c.name ?? ""}`.toLowerCase().includes(find)) &&
     (!bd || (bd === "none" ? !c.bd_id : c.bd_id === bd)) &&
-    (!tier || tierOf(c.month_gmv, c.joined_on) === tier) &&
-    (!category || c.category === category))
+    (!category || c.category === category) &&
+    (!region || c.region === region) &&
+    (!level || String(c.level) === level) &&
+    (!posted || (c.stage === "video" || c.stage === "sale") === (posted === "yes")) &&
+    (!range || inRange(c.month_gmv, range)));
+  const shown = matched.filter((c) => !tier || tierOf(c.month_gmv, c.joined_on) === tier)
     .sort((a, b) => (b.month_gmv ?? -1) - (a.month_gmv ?? -1)); // biggest sellers first, no figure last
+  const reset = () => setLimit(PAGE);
+  const filter = (name: string, value: string, set: (v: string) => void, options: [string, string][]) => (
+    <label className={`aos-filter${value ? " on" : ""}`}>{name}
+      <select value={value} onChange={(e) => { set(e.target.value); reset(); }}>
+        <option value="">All</option>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </label>
+  );
   // Only creators that match the current filters can be moved, so nothing hidden changes BD by accident.
   const chosen = shown.filter((c) => picked.has(c.id)).map((c) => c.id);
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
@@ -143,18 +151,19 @@ function Creators({ data, done }: { data: AffiliateData; done: Done }) {
   const unassigned = data.creators.filter((c) => !c.bd_id).length;
   return (
     <>
+      <div className="aos-filters">
+        {filter("BD", bd, setBd, [["none", `No BD (${unassigned})`], ...data.bds.map((b): [string, string] => [b.id, b.name])])}
+        {filter("Tier", tier, setTier, TIERS.map((t) => [t, t]))}
+        {filter("Category", category, setCategory, listed("category").map((c) => [c, c]))}
+        {filter("Level", level, setLevel, [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [String(n), `Lv ${n}`]))}
+        {filter("Video Or LIVE", posted, setPosted, [["yes", "Posted"], ["no", "Not yet"]])}
+        {filter("Sales Range", range, setRange, RANGES.map(([k, label]) => [k, label]))}
+        {filter("Location", region, setRegion, listed("region").map((c) => [c, c]))}
+        <button type="button" className="ad-btn-ghost aos-export" disabled={!shown.length} onClick={() => download(shown, bdName)}>Export</button>
+      </div>
+      <TierBoard creators={matched} picked={tier} onPick={(t) => { setTier(t); reset(); }} />
       <div className="ad-bar">
-        <Search value={q} onChange={(v) => { setQ(v); setLimit(PAGE); }} placeholder="Search username or name" />
-        <select className="np-input" style={{ width: "auto" }} aria-label="BD" value={bd} onChange={(e) => setBd(e.target.value)}>
-          <option value="">All BDs</option><option value="none">No BD ({unassigned})</option>
-          {data.bds.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
-        <select className="np-input" style={{ width: "auto" }} aria-label="Tier" value={tier} onChange={(e) => setTier(e.target.value)}>
-          <option value="">All tiers</option>{TIERS.map((t) => <option key={t} value={t}>Tier {t}</option>)}
-        </select>
-        <select className="np-input" style={{ width: "auto" }} aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="">All categories</option>{categories.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+        <Search value={q} onChange={(v) => { setQ(v); reset(); }} placeholder="Search username or name" />
         <button type="button" className="ad-btn-ghost" onClick={() => setSheet("add")}><Icon name="plus" size={15} /> Add creator</button>
         <button type="button" className="ad-btn-ghost" onClick={() => setSheet("import")}><Icon name="doc" size={15} /> Import list</button>
       </div>
