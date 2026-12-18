@@ -179,6 +179,7 @@
 .aos-bars { display: flex; align-items: flex-end; gap: 6px; }
 .aos-bars span { display: flex; flex-direction: column; align-items: center; font-size: 12px; }
 .aos-bars i { width: 24px; min-height: 2px; border-radius: 6px 6px 0 0; }
+.aos-bars .empty { background: #eef2f0; }
 .aos-bars .s0 { background: #a7e8c8; } .aos-bars .s1 { background: #22c07a; } .aos-bars .s2 { background: #05764a; }
 .aos-mix { display: grid; grid-template-columns: 70px 1fr; gap: 10px; margin-bottom: 14px; }
 .aos-mixbar { display: flex; gap: 2px; height: 16px; border-radius: 8px; overflow: hidden; background: #eef2f0; }
@@ -196,6 +197,8 @@
 .aos-alstats span { display: block; color: var(--muted); font-size: 11px; }
 .aos-alstats strong { font-size: 18px; }
 .aos-allist { list-style: none; margin: 0; padding: 0; }
+.aos-alhead { display: grid; grid-template-columns: 22px 1fr auto 68px; gap: 8px; padding: 6px 0; color: var(--muted); font-size: 11px; font-weight: 700; }
+.aos-blank { opacity: .45; }
 .aos-alrow { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
 .aos-alrow div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .aos-alrow div b, .aos-alrow div button { font: inherit; font-size: 13px; font-weight: 700; text-align: left; background: none; border: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

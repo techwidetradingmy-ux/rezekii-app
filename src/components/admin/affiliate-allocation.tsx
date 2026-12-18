@@ -94,8 +94,12 @@ export function Allocation({ data, done, post, bdId, onBack, onAssign, onOpen }:
                 <div><span>Creators</span><strong>{mine.length}</strong></div>
                 <div><span>Sales Via Us</span><strong>{rm(total(mine))}</strong></div>
               </div>
-              <p className="aos-note">{TIERS.flatMap((t) => { const n = mine.filter((r) => salesTier(r.paid) === t).length; return n ? [`${n} Tier ${t}`] : []; }).join(" · ") || "No creators yet."}</p>
-              <ul className="aos-allist">{head.map(line)}</ul>
+              <p className="aos-note">{(["S", "A", "B"] as const).map((t) => `${mine.filter((r) => salesTier(r.paid) === t).length} Tier ${t}`).join(" · ")}</p>
+              <div className="aos-alhead"><span>Tier</span><span>Creator</span><span>Sales</span><span>Move</span></div>
+              <ul className="aos-allist">
+                {head.map(line)}
+                {!mine.length && [0, 1, 2].map((i) => <li key={i} className="aos-alrow aos-blank"><i className="aos-badge">—</i><div><b>—</b><span>—</span></div><em>—</em><select disabled aria-label="Move"><option>Move</option></select></li>)}
+              </ul>
               {rest.length > 0 && (
                 <details>
                   <summary>+ {rest.length} more creators · {rm(total(rest))}</summary>
