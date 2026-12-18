@@ -27,7 +27,7 @@ import {
   type Channel, type Platform, type Privacy, type ReplyControl, type TrialMode,
 } from "./rules";
 import { PHOTO_MAX, instagramCrop, instagramMisfits, photoProblems } from "@/modules/social/rules.ts";
-import { SONG_VOLUMES, type SongVolume } from "@/modules/social/settings.ts";
+import { AI_LABEL_REELS_ONLY, SONG_VOLUMES, aiLabelRefused, type SongVolume } from "@/modules/social/settings.ts";
 import type { Song } from "@/integrations/meta/instagram.ts";
 import { PHOTOS_MAX } from "@/modules/posting/photos.ts";
 import "@/app/creator2.css";
@@ -369,6 +369,7 @@ function ComposerForm({ setup, onNew }: { setup: PublishSetup; onNew: () => void
         const shownAs = channelProblems(p, captionOf(p), commentOf(p), dur, t);
         channelProblems(p, captionOf(p), commentOf(p), dur).forEach((en, i) => out.push([shownAs[i], en.includes("first comment") ? "comment" : /videos up to|at least 3 seconds/.test(en) ? "video" : "caption"]));
       }
+    if (hasVideo && apps.includes("facebook") && aiLabelRefused("facebook", isAigc, durationSec, isPhotos)) out.push([t(AI_LABEL_REELS_ONLY), "settings"]);
     if (apps.includes("instagram")) {
       const c = parseUsernames(collabText), g = parseUsernames(tagText);
       if (c.bad.length) out.push([t("Instagram collaborators: \"{name}\" isn't an Instagram username.", { name: c.bad[0] }), "settings"]);
@@ -601,8 +602,8 @@ function ComposerForm({ setup, onNew }: { setup: PublishSetup; onNew: () => void
       setPrivacy((e.tiktok.privacy ?? "") as Privacy | "");
       setAllow({ comments: e.tiktok.allowComments, duet: e.tiktok.allowDuet, stitch: e.tiktok.allowStitch });
       setPromo({ on: e.tiktok.brandOrganic || e.tiktok.brandedContent, own: e.tiktok.brandOrganic, branded: e.tiktok.brandedContent });
-      setIsAigc(e.tiktok.isAigc);
     }
+    setIsAigc(e.aigc);
     if (e.photos) {
       setPhotos(e.photos.map((p) => ({ key: p.path, path: p.path, url: p.url ?? "", w: 0, h: 0 })));
       setSource("upload");
@@ -633,7 +634,7 @@ function ComposerForm({ setup, onNew }: { setup: PublishSetup; onNew: () => void
       const commentImagePath = !imageApps ? undefined : commentImage ? await upload(commentImage, (pct) => setBusy(t("Uploading the comment image… {pct}%", { pct })), t, "comment-image") : keptImage?.path;
       setBusy(when === "draft" ? t("Saving…") : t("Scheduling…"));
       const at = when === "pick" ? new Date(pickAt).toISOString() : when;
-      const settingsFor = (p: Channel): Record<string, unknown> => (p === "facebook" ? { draft: fbDraft } : p === "instagram" ? { feed: igFeed, collaborators, tags: tagged, trial: igTrial, audio: igSong && !isPhotos ? { id: igSong.id, title: igSong.title, artist: igSong.artist, volume: SONG_VOLUMES[igSongVol] } : null } : { replies, topic });
+      const settingsFor = (p: Channel): Record<string, unknown> => (p === "facebook" ? { draft: fbDraft, aigc: isAigc } : p === "instagram" ? { aigc: isAigc, feed: igFeed, collaborators, tags: tagged, trial: igTrial, audio: igSong && !isPhotos ? { id: igSong.id, title: igSong.title, artist: igSong.artist, volume: SONG_VOLUMES[igSongVol] } : null } : { replies, topic });
       const r = await sendPost({
         side, when: at, durationSec: isPhotos ? null : durationSec, staged: !!edit, commentImagePath,
         video: isPhotos ? { photoPaths, ...(instagramPhotoPaths.length ? { instagramPhotoPaths } : {}) } : { source, storagePath, linkUrl: source === "link" ? linkUrl : undefined },
@@ -996,6 +997,17 @@ function ComposerForm({ setup, onNew }: { setup: PublishSetup; onNew: () => void
           {apps.some((p) => p !== "tiktok") && (
             <section id="pb-s-settings" className={`${secClass("settings")} np-sec`}>
               <div className="pb-bar"><h2>{t("Post Settings")}</h2><Opt /></div>
+              {apps.some((p) => p === "facebook" || p === "instagram" || p === "shopee") && (
+                <div className="pb-set">
+                  {ttKey && mode === "direct" ? <p className="np-muted">{t("AI label: the AI-generated content switch in TikTok settings applies to Facebook, Instagram and Shopee too.")}</p> : (
+                    <div className="np-switchrow">
+                      <span><b>{t("AI-Generated Content")}</b><small>{t("Turn on if AI made or heavily edited it. Facebook, Instagram and Shopee then show an AI label.")}</small></span>
+                      <button type="button" role="switch" aria-checked={isAigc} className={isAigc ? "np-switch on" : "np-switch"} onClick={() => setIsAigc(!isAigc)} aria-label={t("AI-Generated Content")}><span /></button>
+                    </div>
+                  )}
+                  {isAigc && apps.includes("threads") && <p className="np-muted">{t("Threads gets no AI label from Rezekii.")}</p>}
+                </div>
+              )}
               {apps.includes("facebook") && (
                 <div className="pb-set">
                   <span className="pb-gh"><PlatformIcon name="Facebook" size={16} />Facebook</span>
@@ -1075,12 +1087,6 @@ function ComposerForm({ setup, onNew }: { setup: PublishSetup; onNew: () => void
                     <label className="np-check"><input type="checkbox" checked={shopeeAllow.duet} onChange={(e) => setShopeeAllow((a) => ({ ...a, duet: e.target.checked }))} />{t("Allow Duet")}</label>
                     <label className="np-check"><input type="checkbox" checked={shopeeAllow.stitch} onChange={(e) => setShopeeAllow((a) => ({ ...a, stitch: e.target.checked }))} />{t("Allow Stitch")}</label>
                   </div>
-                  {ttKey && mode === "direct" ? <p className="np-muted">{t("AI label: the AI-generated content switch in TikTok settings applies to Shopee too.")}</p> : (
-                    <div className="np-switchrow">
-                      <span><b>{t("AI-Generated Content")}</b><small>{t("Shopee shows an AI label on the video when this is on.")}</small></span>
-                      <button type="button" role="switch" aria-checked={isAigc} className={isAigc ? "np-switch on" : "np-switch"} onClick={() => setIsAigc(!isAigc)} aria-label={t("AI-Generated Content")}><span /></button>
-                    </div>
-                  )}
                   <p className="np-muted">{t("Before an account's first post from Rezekii, post one video from Shopee Seller Centre on a computer (Marketing Centre → Live & Video → Upload Video) and tick Shopee Video's terms.")}</p>
                 </div>
               )}

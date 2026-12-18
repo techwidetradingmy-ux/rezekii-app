@@ -91,7 +91,7 @@ export type InstagramProfile = { user_id: string; username: string; name?: strin
 export const instagramProfile = (token: string) => metaFetch<InstagramProfile>(IG(token, `me?${qs({ fields: "user_id,username,name,account_type,profile_picture_url", access_token: token })}`));
 
 /** A Reel container from our signed video link; Instagram then processes it before it can be published. */
-export async function createInstagramReel(igId: string, auth: IgAuth, videoUrl: string, caption: string, o: { feed?: boolean; collaborators?: string[]; tags?: string[]; trial?: "off" | "manual" | "auto"; audio?: { id: string; volume: number } | null } = {}): Promise<string> {
+export async function createInstagramReel(igId: string, auth: IgAuth, videoUrl: string, caption: string, o: { feed?: boolean; collaborators?: string[]; tags?: string[]; trial?: "off" | "manual" | "auto"; audio?: { id: string; volume: number } | null; aigc?: boolean } = {}): Promise<string> {
   const form: Record<string, string> = { media_type: "REELS", video_url: videoUrl, caption, share_to_feed: String(o.feed !== false), access_token: tokenOf(auth) };
   // A licensed song (through Facebook only): Instagram mixes it under the video's own sound, which stays at full volume.
   if (o.audio && typeof auth !== "string") form.audio_configuration = JSON.stringify({ audio_id: o.audio.id, audio_volume: o.audio.volume, video_volume: 100 });
@@ -100,19 +100,23 @@ export async function createInstagramReel(igId: string, auth: IgAuth, videoUrl: 
   if (o.tags?.length) form.user_tags = JSON.stringify(o.tags.map((username) => ({ username })));
   // Trial reels go to non-followers first; MANUAL waits for the owner to share it with followers in the app.
   if (o.trial && o.trial !== "off") form.trial_params = JSON.stringify({ graduation_strategy: o.trial === "manual" ? "MANUAL" : "SS_PERFORMANCE" });
+  // Instagram's AI label: only settable here, before publishing.
+  if (o.aigc) form.is_ai_generated = "true";
   return (await metaFetch<{ id: string }>(IG(auth, `${igId}/media`), form)).id;
 }
 /**
  * A photo post container: one photo, or a carousel of up to 20 (each photo its own item container first). Instagram takes
  * JPG photos from 4:5 to 1.91:1. Tagged people are placed in the middle of the first photo (photos need a position).
  */
-export async function createInstagramPhotos(igId: string, auth: IgAuth, photoUrls: string[], caption: string, o: { collaborators?: string[]; tags?: string[] } = {}): Promise<string> {
+export async function createInstagramPhotos(igId: string, auth: IgAuth, photoUrls: string[], caption: string, o: { collaborators?: string[]; tags?: string[]; aigc?: boolean } = {}): Promise<string> {
   const tags = o.tags?.length ? JSON.stringify(o.tags.map((username) => ({ username, x: 0.5, y: 0.5 }))) : null;
   const collab: Record<string, string> = o.collaborators?.length ? { collaborators: JSON.stringify(o.collaborators) } : {};
-  if (photoUrls.length === 1) return (await metaFetch<{ id: string }>(IG(auth, `${igId}/media`), { image_url: photoUrls[0], caption, ...collab, ...(tags ? { user_tags: tags } : {}), access_token: tokenOf(auth) })).id;
+  // Instagram's AI label goes on the post itself; Meta refuses it on a carousel's items.
+  const ai: Record<string, string> = o.aigc ? { is_ai_generated: "true" } : {};
+  if (photoUrls.length === 1) return (await metaFetch<{ id: string }>(IG(auth, `${igId}/media`), { image_url: photoUrls[0], caption, ...collab, ...ai, ...(tags ? { user_tags: tags } : {}), access_token: tokenOf(auth) })).id;
   const children: string[] = [];
   for (const [i, url] of photoUrls.entries()) children.push((await metaFetch<{ id: string }>(IG(auth, `${igId}/media`), { image_url: url, is_carousel_item: "true", ...(i === 0 && tags ? { user_tags: tags } : {}), access_token: tokenOf(auth) })).id);
-  return (await metaFetch<{ id: string }>(IG(auth, `${igId}/media`), { media_type: "CAROUSEL", children: children.join(","), caption, ...collab, access_token: tokenOf(auth) })).id;
+  return (await metaFetch<{ id: string }>(IG(auth, `${igId}/media`), { media_type: "CAROUSEL", children: children.join(","), caption, ...collab, ...ai, access_token: tokenOf(auth) })).id;
 }
 export type ContainerStatus = "IN_PROGRESS" | "FINISHED" | "ERROR" | "EXPIRED" | "PUBLISHED";
 export const instagramContainer = (id: string, auth: IgAuth) => metaFetch<{ status_code?: ContainerStatus; status?: string }>(IG(auth, `${id}?${qs({ fields: "status_code,status", access_token: tokenOf(auth) })}`));

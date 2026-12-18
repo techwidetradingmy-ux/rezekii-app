@@ -86,6 +86,8 @@ export type EditPost = {
   commentImage: { path: string; url: string | null } | null;
   tiktok: null | { account: string; mode: PostRow["mode"]; caption: string; privacy: string | null; allowComments: boolean; allowDuet: boolean; allowStitch: boolean; brandOrganic: boolean; brandedContent: boolean; isAigc: boolean };
   recipe: Recipe | null;
+  /** The AI label was on, on TikTok or any other channel. */
+  aigc: boolean;
   /** The Instagram Reel's song (it isn't in the recipe: it's for this post only). */
   song: InstagramSong | null;
 };
@@ -109,6 +111,7 @@ export async function loadEdit(userId: string, key: string): Promise<EditPost | 
     commentImage: imagePath ? { path: imagePath, url: imageUrl } : null,
     tiktok: t && { account: t.tiktok_open_id, mode: t.mode, caption: t.caption, privacy: t.privacy_level, allowComments: t.allow_comments, allowDuet: t.allow_duet, allowStitch: t.allow_stitch, brandOrganic: t.brand_organic, brandedContent: t.branded_content, isAigc: t.is_aigc },
     recipe: saved?.recipe ?? null,
+    aigc: t?.is_aigc === true || p.channels.some((c) => c.settings?.aigc === true),
     song: (cleanSettings("instagram", p.channels.find((c) => c.platform === "instagram")?.settings) as InstagramSettings).audio,
   };
 }

@@ -10,7 +10,7 @@ import { NAMES, channelProblems, facebookAsReel, photoProblems, shopeeProblems }
 import { getShopee, shopeeLabel } from "@/modules/shopee/connections.ts";
 import type { ShopeeSettings } from "@/modules/shopee/posting.ts";
 import { cleanPhotoPaths } from "@/modules/posting/photos.ts";
-import { cleanSettings, settingsProblems } from "@/modules/social/settings.ts";
+import { AI_LABEL_REELS_ONLY, aiLabelRefused, cleanSettings, settingsProblems } from "@/modules/social/settings.ts";
 import { fileInUse } from "@/modules/posting/edit.ts";
 import { copyUpload, insertSocialPosts, listSocialPosts, postsInDay, updateSocialPost, type NewSocialPost } from "@/modules/social/store.ts";
 import { canPay, chargePosts, postSide } from "@/modules/rewards/post-credits.ts";
@@ -74,7 +74,12 @@ export async function POST(req: NextRequest) {
     else if (!durationSec) problems.push(t("Shopee needs the video's length: wait for the video to load, or upload the file instead of a link."));
     else problems.push(...shopeeProblems(String(shopeeChannels[i].caption ?? ""), durationSec, t));
   });
+  const tiktok = b.tiktokPostId ? await getUserPost(user.id, b.tiktokPostId) : null;
+  if (b.tiktokPostId && !tiktok) return bad(t("The TikTok post wasn't found."));
+  // AI-made content is labelled everywhere it can be: the TikTok post's switch counts for the other channels too.
+  const aigcOf = (settings: unknown) => tiktok?.is_aigc === true || (settings as { aigc?: unknown } | null | undefined)?.aigc === true;
   accounts.forEach((a, i) => {
+    if (a && aiLabelRefused(a.platform, aigcOf(channels[i].settings), durationSec, !!photos)) problems.push(t(AI_LABEL_REELS_ONLY));
     if (!a) problems.push(t("One of the channels isn't connected any more. Reload and pick again."));
     else if (a.status === "reconnect") problems.push(t("{channel} needs reconnecting first (Posts → Channels).", { channel: a.name ?? NAMES[a.platform] }));
     else problems.push(...channelProblems(a.platform, String(channels[i].caption ?? ""), String(channels[i].firstComment ?? ""), durationSec, t), ...settingsProblems(a.platform, cleanSettings(a.platform, channels[i].settings), durationSec, undefined, undefined, t), ...(photos ? photoProblems(a.platform, photos.length, t) : []));
@@ -83,8 +88,6 @@ export async function POST(req: NextRequest) {
 
   // When: the TikTok post's time when there is one, otherwise the same choices as TikTok posting.
   let scheduledAt: Date | null = null;
-  const tiktok = b.tiktokPostId ? await getUserPost(user.id, b.tiktokPostId) : null;
-  if (b.tiktokPostId && !tiktok) return bad(t("The TikTok post wasn't found."));
   if (tiktok) scheduledAt = tiktok.scheduled_at ? new Date(tiktok.scheduled_at) : null;
   else if (b.when && b.when !== "draft") {
     if (b.when === "now") scheduledAt = new Date();
@@ -142,7 +145,7 @@ export async function POST(req: NextRequest) {
     const s = (c.settings ?? {}) as { items?: unknown; duet?: unknown; stitch?: unknown; aigc?: unknown };
     // Sellers pick up to 6 of their own shop's products (Shopee checks they're the shop's); Shopee refuses other shops' products for affiliates.
     const items = shop.role === "seller" && Array.isArray(s.items) ? s.items.map(Number).filter((n) => Number.isSafeInteger(n) && n > 0) : [];
-    const settings: ShopeeSettings = { itemIds: [...new Set(items)].slice(0, 6), duet: s.duet !== false, stitch: s.stitch !== false, aigc: s.aigc === true };
+    const settings: ShopeeSettings = { itemIds: [...new Set(items)].slice(0, 6), duet: s.duet !== false, stitch: s.stitch !== false, aigc: aigcOf(s) };
     return {
       group_id: groupId,
       tiktok_post_id: tiktok?.id ?? null,
@@ -168,7 +171,8 @@ export async function POST(req: NextRequest) {
   const rows: NewSocialPost[] = channels.map((c, i) => {
     const a = accounts[i]!;
     // Facebook drafts are for Reels only, never photos (S1).
-    const settings = photoPaths && a.platform === "facebook" ? { draft: false } : cleanSettings(a.platform, c.settings);
+    const cleaned = photoPaths && a.platform === "facebook" ? { draft: false, aigc: false } : cleanSettings(a.platform, c.settings);
+    const settings = a.platform === "threads" ? cleaned : { ...cleaned, aigc: aigcOf(c.settings) };
     // A Facebook draft isn't public, so it gets no first comment.
     const draft = a.platform === "facebook" && (settings as { draft?: boolean }).draft === true;
     return {

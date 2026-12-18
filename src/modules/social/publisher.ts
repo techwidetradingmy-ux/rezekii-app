@@ -7,7 +7,7 @@ import { nextRetry } from "../posting/rules.ts";
 import { checkShopee, publishShopee, shopeeStillLive, type ShopeeOutcome } from "../shopee/posting.ts";
 import { freshToken, getAccount, igAuth, markReconnect, type SocialAccount } from "./accounts.ts";
 import { NAMES, facebookAsReel } from "./rules.ts";
-import { cleanSettings, songRefused, unreachableUsers, type InstagramSettings, type ThreadsSettings } from "./settings.ts";
+import { AI_LABEL_REELS_ONLY, aiLabelRefused, cleanSettings, songRefused, unreachableUsers, type FacebookSettings, type InstagramSettings, type ThreadsSettings } from "./settings.ts";
 import { cleanUpGroup, signedMediaUrl, updateSocialPost, type SocialPostRow } from "./store.ts";
 // Reasons are saved in English and shown in her language when read (modules/posting/errors.ts).
 import { tx } from "../../lib/i18n/lang.ts";
@@ -67,6 +67,9 @@ export async function publishSocialPost(p: SocialPostRow): Promise<string> {
     await updateSocialPost(p.id, { status: "processing" });
     return "resumed";
   }
+  const aigc = p.platform === "facebook" && (cleanSettings("facebook", p.settings) as FacebookSettings).aigc;
+  // Never posts AI content to Facebook without its label.
+  if (aiLabelRefused(p.platform, aigc, p.duration_sec, !!p.photo_paths?.length)) return recordFailure(p, AI_LABEL_REELS_ONLY, { final: true });
   try {
     const token = await freshToken(acc);
     const photos = p.photo_paths?.length ? await Promise.all(p.photo_paths.map((path) => signedMediaUrl(path))) : null;
@@ -79,7 +82,7 @@ export async function publishSocialPost(p: SocialPostRow): Promise<string> {
         container = await startFacebookReel(acc.external_id, token);
         await updateSocialPost(p.id, { container_id: container });
         await uploadFacebookReel(container, token, video);
-        await finishFacebookReel(acc.external_id, token, container, caption, draftOf(p));
+        await finishFacebookReel(acc.external_id, token, container, caption, draftOf(p), aigc);
       } else container = await postFacebookVideo(acc.external_id, token, video, caption);
     } else if (p.platform === "instagram") {
       container = await instagramReel(p, acc, igAuth(acc, token), video);
