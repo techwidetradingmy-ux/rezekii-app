@@ -76,6 +76,17 @@ export function LiveAffiliate() {
   const show = (id: string) => { window.history.pushState(null, "", `${path}?creator=${id}`); window.scrollTo({ top: 0 }); };
   const close = () => window.history.pushState(null, "", path);
   const open = data?.creators.find((c) => c.id === openId);
+  // Clicking the Affiliates tab while on the list starts it again with no filters. From a creator it only goes back.
+  const [fresh, setFresh] = useState(0);
+  useEffect(() => {
+    const again = (e: MouseEvent) => {
+      const link = (e.target as Element).closest("a");
+      if (e.ctrlKey || e.metaKey || e.shiftKey || link?.getAttribute("href") !== "/admin/affiliate/list") return;
+      if (location.pathname === "/admin/affiliate/list" && !location.search) setFresh((n) => n + 1);
+    };
+    document.addEventListener("click", again, true);
+    return () => document.removeEventListener("click", again, true);
+  }, []);
   const [first, second, lead] = HEAD[page];
   return (
     <div className="aos">
@@ -90,7 +101,7 @@ export function LiveAffiliate() {
           <div className="aos-in" hidden={!!open}>
             {page === "Overview" && <AffiliateOverview data={data} />}
             {page === "BD Ranking" && <BdRanking data={data} done={done} post={post} />}
-            {page === "Affiliates" && <Creators data={data} done={done} onOpen={show} />}
+            {page === "Affiliates" && <Creators key={fresh} data={data} done={done} onOpen={show} />}
             {page === "Today" && <Today data={data} onOpen={show} />}
             {page === "My Creators" && <MyCreators data={data} onOpen={show} />}
             {page === "Samples" && <Samples data={data} done={done} post={post} onOpen={show} />}
