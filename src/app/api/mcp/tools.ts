@@ -132,7 +132,8 @@ export function mcpTools(origin: string, userId: string): Tool[] {
                 channel_id: { type: "string" },
                 caption: { type: "string" },
                 first_comment: { type: "string", description: "Facebook, Instagram and Threads: a comment Rezekii adds right after posting." },
-                settings: { type: "object", description: "Optional, as on rezekii.com's New Post. Facebook and Instagram {aigc: true} adds the AI label (required for AI-made content; Facebook takes it on Reels only); Facebook {draft: true} saves a Reel as a Page draft; Instagram {feed, collaborators: [usernames], tags: [usernames], trial: off|manual|auto}; Threads {replies: everyone|accounts_you_follow|followers_only|mentioned_only, topic}; Shopee {items: [product ids], duet, stitch, aigc}." },
+                settings: { type: "object", description: "Optional, as on rezekii.com's New Post. Facebook and Instagram {aigc: true} adds the AI label (required for AI-made content; Facebook takes it on videos of any length, not on photo posts); Facebook {draft: true} saves a Reel as a Page draft; Instagram {feed, collaborators: [usernames], tags: [usernames], trial: off|manual|auto}; Threads {replies: everyone|accounts_you_follow|followers_only|mentioned_only, topic}; Shopee {items: [product ids], duet, stitch, aigc}." },
+                ai_generated: { type: "boolean", description: "Label the post as AI-generated content on this channel, like tiktok.ai_generated (same as settings {aigc: true}). Not for Facebook photo posts or Threads." },
               },
               required: ["channel_id", "caption"],
               additionalProperties: false,
@@ -192,7 +193,7 @@ export function mcpTools(origin: string, userId: string): Tool[] {
               tiktokPostId: tiktok?.id,
               side,
               commentImagePath: a.comment_image_path ? str(a.comment_image_path, 300) : undefined,
-              channels: others.map((c) => ({ accountId: str(c.channel_id, 200), caption: str(c.caption), firstComment: str(c.first_comment), settings: c.settings ?? {} })),
+              channels: others.map((c) => ({ accountId: str(c.channel_id, 200), caption: str(c.caption), firstComment: str(c.first_comment), settings: c.ai_generated === true ? { ...((c.settings ?? {}) as Data), aigc: true } : c.settings ?? {} })),
             });
             social = (d.posts as Data[]) ?? [];
           } catch (err) {

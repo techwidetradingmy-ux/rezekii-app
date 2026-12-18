@@ -27,7 +27,7 @@ import {
   type Channel, type Platform, type Privacy, type ReplyControl, type TrialMode,
 } from "./rules";
 import { PHOTO_MAX, instagramCrop, instagramMisfits, photoProblems } from "@/modules/social/rules.ts";
-import { AI_LABEL_REELS_ONLY, SONG_VOLUMES, aiLabelRefused, type SongVolume } from "@/modules/social/settings.ts";
+import { AI_LABEL_NO_PHOTOS, SONG_VOLUMES, aiLabelRefused, type SongVolume } from "@/modules/social/settings.ts";
 import type { Song } from "@/integrations/meta/instagram.ts";
 import { PHOTOS_MAX } from "@/modules/posting/photos.ts";
 import "@/app/creator2.css";
@@ -369,7 +369,7 @@ function ComposerForm({ setup, onNew }: { setup: PublishSetup; onNew: () => void
         const shownAs = channelProblems(p, captionOf(p), commentOf(p), dur, t);
         channelProblems(p, captionOf(p), commentOf(p), dur).forEach((en, i) => out.push([shownAs[i], en.includes("first comment") ? "comment" : /videos up to|at least 3 seconds/.test(en) ? "video" : "caption"]));
       }
-    if (hasVideo && apps.includes("facebook") && aiLabelRefused("facebook", isAigc, durationSec, isPhotos)) out.push([t(AI_LABEL_REELS_ONLY), "settings"]);
+    if (hasVideo && apps.includes("facebook") && aiLabelRefused("facebook", isAigc, isPhotos)) out.push([t(AI_LABEL_NO_PHOTOS), "settings"]);
     if (apps.includes("instagram")) {
       const c = parseUsernames(collabText), g = parseUsernames(tagText);
       if (c.bad.length) out.push([t("Instagram collaborators: \"{name}\" isn't an Instagram username.", { name: c.bad[0] }), "settings"]);

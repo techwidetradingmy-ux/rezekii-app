@@ -10,7 +10,7 @@ import { NAMES, channelProblems, facebookAsReel, photoProblems, shopeeProblems }
 import { getShopee, shopeeLabel } from "@/modules/shopee/connections.ts";
 import type { ShopeeSettings } from "@/modules/shopee/posting.ts";
 import { cleanPhotoPaths } from "@/modules/posting/photos.ts";
-import { AI_LABEL_REELS_ONLY, aiLabelRefused, cleanSettings, settingsProblems } from "@/modules/social/settings.ts";
+import { AI_LABEL_NO_PHOTOS, aiLabelRefused, cleanSettings, settingsProblems } from "@/modules/social/settings.ts";
 import { fileInUse } from "@/modules/posting/edit.ts";
 import { copyUpload, insertSocialPosts, listSocialPosts, postsInDay, updateSocialPost, type NewSocialPost } from "@/modules/social/store.ts";
 import { canPay, chargePosts, postSide } from "@/modules/rewards/post-credits.ts";
@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
   // AI-made content is labelled everywhere it can be: the TikTok post's switch counts for the other channels too.
   const aigcOf = (settings: unknown) => tiktok?.is_aigc === true || (settings as { aigc?: unknown } | null | undefined)?.aigc === true;
   accounts.forEach((a, i) => {
-    if (a && aiLabelRefused(a.platform, aigcOf(channels[i].settings), durationSec, !!photos)) problems.push(t(AI_LABEL_REELS_ONLY));
+    if (a && aiLabelRefused(a.platform, aigcOf(channels[i].settings), !!photos)) problems.push(t(AI_LABEL_NO_PHOTOS));
     if (!a) problems.push(t("One of the channels isn't connected any more. Reload and pick again."));
     else if (a.status === "reconnect") problems.push(t("{channel} needs reconnecting first (Posts → Channels).", { channel: a.name ?? NAMES[a.platform] }));
     else problems.push(...channelProblems(a.platform, String(channels[i].caption ?? ""), String(channels[i].firstComment ?? ""), durationSec, t), ...settingsProblems(a.platform, cleanSettings(a.platform, channels[i].settings), durationSec, undefined, undefined, t), ...(photos ? photoProblems(a.platform, photos.length, t) : []));

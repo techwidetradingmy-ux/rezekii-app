@@ -1,4 +1,4 @@
-/** The AI label on Facebook and Instagram (docs/flows/ai-label.md A1–A8). */
+/** The AI label on Facebook and Instagram (docs/flows/ai-label.md A1–A9). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -68,12 +68,22 @@ test("A4: an Instagram photo carries it; a carousel only on the post, never on i
   assert.deepEqual(many.map((c) => c.form.is_ai_generated), [undefined, undefined, "true"]);
 });
 
-test("A5: Facebook photos and videos that aren't Reels are refused with the label on", () => {
-  assert.equal(aiLabelRefused("facebook", true, 30, false), false);
-  for (const d of [2, 91, null]) assert.equal(aiLabelRefused("facebook", true, d, false), true);
-  assert.equal(aiLabelRefused("facebook", true, null, true), true);
-  assert.equal(aiLabelRefused("facebook", false, 200, false), false);
-  assert.equal(aiLabelRefused("instagram", true, 200, false), false);
+test("A5: only Facebook photo posts are refused with the label on", () => {
+  assert.equal(aiLabelRefused("facebook", true, true), true);
+  assert.equal(aiLabelRefused("facebook", true, false), false);
+  assert.equal(aiLabelRefused("facebook", false, true), false);
+  assert.equal(aiLabelRefused("instagram", true, true), false);
+});
+
+test("A9: a Facebook video that isn't a Reel carries is_ai_generated only when on", async () => {
+  for (const d of [2, 150, null]) {
+    for (const aigc of [true, false]) {
+      const calls = await withApi(api("facebook"), () => publishSocialPost(row({ duration_sec: d, settings: { aigc } } as Partial<SocialPostRow>)));
+      const sent = meta(calls).find((c) => c.url.pathname.endsWith("/videos"));
+      assert.ok(sent);
+      assert.equal(sent.form.is_ai_generated, aigc ? "true" : undefined);
+    }
+  }
 });
 
 const account = (platform: "facebook" | "instagram") => ({ id: "a1", platform, external_id: "ext", name: "Page", status: "active", connected_via: "instagram", token_enc: encryptToken("tok"), token_expires_at: null });
@@ -88,7 +98,7 @@ test("A6: a scheduled or retried post keeps the label when the timer sends it", 
 });
 
 test("A7: an AI post Facebook can't label is failed with the reason and never sent", async () => {
-  for (const patch of [{ duration_sec: 120 }, { duration_sec: null }, { photo_paths: ["u/a.jpg"] }]) {
+  for (const patch of [{ photo_paths: ["u/a.jpg"] }, { photo_paths: ["u/a.jpg", "u/b.jpg"] }]) {
     const calls = await withApi(api("facebook"), async () => assert.equal(await publishSocialPost(row(patch)), "failed"));
     assert.equal(meta(calls).filter((c) => c.url.host !== "example.supabase.co").length, 0);
     assert.ok(calls.some((c) => c.method === "PATCH" && c.json?.status === "failed" && /AI label/.test(String(c.json?.last_error))));

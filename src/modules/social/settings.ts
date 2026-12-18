@@ -74,11 +74,11 @@ function cleanSong(raw: unknown): InstagramSong | null {
 export const songRefused = (message: string) => /audio[_ ]?(id|configuration)|\bsong\b|\bmusic\b|licen[cs]/i.test(message);
 
 /**
- * Facebook takes the AI label on Reels only: its photo posts and longer videos have no such setting, so an AI post of those is
- * refused rather than sent without the label. The same words in the server's check, New post and the sender.
+ * Facebook takes the AI label on videos of any length (Reels, and longer videos as Page videos) but not on photo posts, so an AI
+ * photo post is refused rather than sent without the label. The same words in the server's check, New post and the sender.
  */
-export const AI_LABEL_REELS_ONLY = tx("Rezekii can only add the AI label on Facebook to Reels (videos of 3–90 seconds). Untick Facebook and post this one there yourself with the AI label on.");
-export const aiLabelRefused = (platform: Platform, aigc: boolean, durationSec: number | null | undefined, isPhotos: boolean) => platform === "facebook" && aigc && (isPhotos || !facebookAsReel(durationSec));
+export const AI_LABEL_NO_PHOTOS = tx("Rezekii can't add the AI label to Facebook photo posts. Untick Facebook and post the photos there yourself with the AI label on.");
+export const aiLabelRefused = (platform: Platform, aigc: boolean, isPhotos: boolean) => platform === "facebook" && aigc && isPhotos;
 
 /** Plain-language problems with a channel's settings that block scheduling (empty = OK). */
 export function settingsProblems(platform: Platform, s: Partial<Settings[Platform]>, durationSec?: number | null, collaboratorsTyped?: string, tagsTyped?: string, t: T = EN): string[] {

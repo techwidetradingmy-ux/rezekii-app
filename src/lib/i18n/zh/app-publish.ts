@@ -413,7 +413,7 @@ export const APP_PUBLISH: Record<string, string> = {
   "AI label: the AI-generated content switch in TikTok settings applies to Facebook, Instagram and Shopee too.": "AI 标签：TikTok 设置里的 AI 生成内容开关也适用于 Facebook、Instagram 和 Shopee。",
   "Turn on if AI made or heavily edited it. Facebook, Instagram and Shopee then show an AI label.": "如果内容由 AI 制作或大量修改，请开启。Facebook、Instagram 和 Shopee 会显示 AI 标签。",
   "Threads gets no AI label from Rezekii.": "Rezekii 无法在 Threads 添加 AI 标签。",
-  "Rezekii can only add the AI label on Facebook to Reels (videos of 3–90 seconds). Untick Facebook and post this one there yourself with the AI label on.": "Rezekii 在 Facebook 只能给 Reels（3–90 秒视频）加 AI 标签。请取消勾选 Facebook，自己到那里发布并开启 AI 标签。",
+  "Rezekii can't add the AI label to Facebook photo posts. Untick Facebook and post the photos there yourself with the AI label on.": "Rezekii 无法给 Facebook 图片贴文添加 AI 标签。请取消勾选 Facebook，自己到那里发布图片并开启 AI 标签。",
   "AI-Generated Content": "AI 生成内容",
   "Before an account's first post from Rezekii, post one video from Shopee Seller Centre on a computer (Marketing Centre → Live & Video → Upload Video) and tick Shopee Video's terms.": "账号第一次从 Rezekii 发布前，请先在电脑上的 Shopee Seller Centre 发布一个视频（Marketing Centre → Live & Video → Upload Video），并勾选 Shopee Video 的条款。",
   "As it appears in Shopee Video. A shop's own product shows under the caption.": "按 Shopee Video 的样子显示。店铺自己的商品显示在文案下方。",

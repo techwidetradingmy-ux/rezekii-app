@@ -540,7 +540,7 @@ export const APP_PUBLISH: Record<string, string> = {
   "AI label: the AI-generated content switch in TikTok settings applies to Facebook, Instagram and Shopee too.": "Label AI: suis kandungan janaan AI dalam tetapan TikTok juga terpakai untuk Facebook, Instagram dan Shopee.",
   "Turn on if AI made or heavily edited it. Facebook, Instagram and Shopee then show an AI label.": "Hidupkan jika AI membuat atau banyak menyuntingnya. Facebook, Instagram dan Shopee akan paparkan label AI.",
   "Threads gets no AI label from Rezekii.": "Threads tidak dapat label AI daripada Rezekii.",
-  "Rezekii can only add the AI label on Facebook to Reels (videos of 3–90 seconds). Untick Facebook and post this one there yourself with the AI label on.": "Rezekii hanya boleh tambah label AI di Facebook pada Reels (video 3–90 saat). Nyahtanda Facebook dan siarkan sendiri di sana dengan label AI dihidupkan.",
+  "Rezekii can't add the AI label to Facebook photo posts. Untick Facebook and post the photos there yourself with the AI label on.": "Rezekii tidak boleh tambah label AI pada siaran foto Facebook. Nyahtanda Facebook dan siarkan sendiri foto di sana dengan label AI dihidupkan.",
   "AI-Generated Content": "Kandungan Janaan AI",
   "Before an account's first post from Rezekii, post one video from Shopee Seller Centre on a computer (Marketing Centre → Live & Video → Upload Video) and tick Shopee Video's terms.": "Sebelum hantaran pertama akaun dari Rezekii, siarkan satu video dari Shopee Seller Centre di komputer (Marketing Centre → Live & Video → Upload Video) dan tandakan terma Shopee Video.",
   "As it appears in Shopee Video. A shop's own product shows under the caption.": "Seperti di Shopee Video. Produk kedai sendiri dipaparkan di bawah kapsyen.",

@@ -62,8 +62,8 @@ export async function finishFacebookReel(pageId: string, token: string, videoId:
 }
 
 /** Longer or non-vertical videos: a Page video post, fetched by Facebook from our signed link. */
-export async function postFacebookVideo(pageId: string, token: string, fileUrl: string, description: string): Promise<string> {
-  return (await metaFetch<{ id: string }>(G(`${pageId}/videos`), { file_url: fileUrl, description, access_token: token }, 120_000)).id;
+export async function postFacebookVideo(pageId: string, token: string, fileUrl: string, description: string, aigc = false): Promise<string> {
+  return (await metaFetch<{ id: string }>(G(`${pageId}/videos`), { file_url: fileUrl, description, ...(aigc ? { is_ai_generated: "true" } : {}), access_token: token }, 120_000)).id;
 }
 
 /**
