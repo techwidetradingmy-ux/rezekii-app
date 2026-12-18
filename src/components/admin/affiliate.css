@@ -226,3 +226,21 @@
 .aos-ask > b { display: block; margin: 10px 0 2px; font-size: 15px; font-weight: 800; }
 .aos-tag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--hue); background: color-mix(in srgb, var(--hue) 10%, #fff); }
 @media (max-width: 760px) { .aos-flow { grid-template-columns: 1fr; } .aos-flow > em { transform: rotate(90deg); justify-self: center; } }
+
+/* WhatsApp: one area per BD (owner, 18 Dec 2026). */
+.aos-wa-bds { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.aos .aos-wa-bd { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; font: inherit; color: inherit; cursor: pointer; border-width: 2px; }
+.aos .aos-wa-bd.on { border-color: #00c073; }
+.aos-wa-bd small, .aos-wa-chat small { display: block; color: var(--muted); font-size: 12px; }
+.aos-wa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.aos-wa-list { display: flex; flex-direction: column; gap: 4px; max-height: 520px; overflow-y: auto; margin-top: 10px; }
+.aos-wa-chat { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 0; border-radius: 14px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.aos-wa-chat > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.aos-wa-chat.on { background: #00c07317; }
+.aos-wa-talk { display: flex; flex-direction: column; gap: 10px; }
+.aos-wa-talk header { margin-bottom: 0; }
+.aos-wa-body { display: grid; place-content: center; justify-items: center; gap: 8px; min-height: 240px; padding: 16px; border-radius: 16px; background: #00c0730f; color: var(--muted); text-align: center; font-size: 13px; }
+.aos-wa-info { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; margin: 0 0 12px; font-size: 13px; }
+.aos-wa-info dt { color: var(--muted); }
+.aos-wa-info dd { margin: 0; font-weight: 800; text-align: right; overflow-wrap: anywhere; }
+@media (max-width: 1000px) { .aos-wa { grid-template-columns: 1fr; } }
