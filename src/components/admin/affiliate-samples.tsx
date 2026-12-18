@@ -17,7 +17,6 @@ const GROUP: Record<SampleGroup, { name: string; tone: string; help: string }> =
   completed: { name: "Completed", tone: "green", help: "TikTok says the post requirement is met. Check the sales before sending another." },
   overdue: { name: "Overdue", tone: "red", help: "TikTok cancelled it as overdue. Follow up before sending this creator another sample." },
 };
-const rm = (n: number) => `RM ${n.toLocaleString("en-MY", { maximumFractionDigits: 0 })}`;
 const PAGE = 100;
 
 type Reply = { error?: string };
@@ -54,6 +53,11 @@ export function Samples({ data, done, post, onOpen }: Act & { data: AffiliateDat
   const due = matched.map((s) => followUp(s)).filter((f) => f !== null);
   const key = (s: Sample) => `${s.username}|${s.product}`;
   const chosen = list.find((s) => key(s) === picked) ?? list[0];
+  // On a narrow screen the panel sits under the list, so bring it into view.
+  const pick = (k: string) => {
+    setPicked(k);
+    if (window.matchMedia("(max-width: 900px)").matches) requestAnimationFrame(() => document.querySelector(".aos-parcel")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   const change = (fn: () => void) => { fn(); setLimit(PAGE); setPicked(""); };
 
   const reminder = (s: Sample) => fillTemplate(templatesOf(data.settings.templates).T4, { Nama: s.nick?.trim() || s.username, Produk: s.product });
@@ -107,11 +111,12 @@ export function Samples({ data, done, post, onOpen }: Act & { data: AffiliateDat
           <header><b>{GROUP[group].name}</b><span>{list.length} samples</span></header>
           <p className="aos-note">{GROUP[group].help}</p>
           {list.slice(0, limit).map((s) => (
-            <div key={key(s)} className="aos-row">
-              {s.image ? <img className="aos-pic" src={s.image} alt="" loading="lazy" /> : <span className="aos-pic" />}
-              <div><b>@{s.username}</b>{tierFor(s) ? ` · Tier ${tierFor(s)}` : ""}<small>{s.product}</small>{s.track?.tracking && <small>{s.track.courier} {s.track.tracking}</small>}</div>
-              <DayBadge sample={s} />
-              <button type="button" className="ad-btn-ghost" onClick={() => setPicked(key(s))}>View</button>
+            <div key={key(s)} className={`aos-row aos-pickrow${chosen === s ? " on" : ""}`}>
+              <button type="button" className="aos-pick" aria-pressed={chosen === s} onClick={() => pick(key(s))}>
+                {s.image ? <img className="aos-pic" src={s.image} alt="" loading="lazy" /> : <span className="aos-pic" />}
+                <span><b>@{s.username}</b>{tierFor(s) ? ` · Tier ${tierFor(s)}` : ""}<small>{s.product}</small>{s.track?.tracking && <small>{s.track.courier} {s.track.tracking}</small>}</span>
+                <DayBadge sample={s} />
+              </button>
               {next(s)}
             </div>
           ))}
@@ -119,28 +124,11 @@ export function Samples({ data, done, post, onOpen }: Act & { data: AffiliateDat
           {list.length > limit && <button type="button" className="ad-btn-ghost" onClick={() => setLimit(limit + PAGE)}>Show more ({list.length - limit})</button>}
         </section>
         {chosen && (
-          <section className="aos-card">
-            <header><b>@{chosen.username}</b></header>
-            <p>{chosen.product}</p>
-            {chosen.shop && <p className="aos-note">{chosen.shop}</p>}
-            {sampleStage(chosen.status) > 0
-              ? <Steps sample={chosen} />
-              : <p><b>{statusLook(chosen.status)[0]}</b></p>}
-            <DayBadge sample={chosen} />
-            {sampleStage(chosen.status) >= 2 && <Parcel key={key(chosen)} sample={chosen} save={save} message={tell(chosen)} phone={creator.get(chosen.username)?.whatsapp ?? null} />}
-            <dl className="ad-kv">
-              <div><dt>Sales</dt><dd>{rm(chosen.paid)}</dd></div>
-              <div><dt>Videos / LIVEs</dt><dd>{chosen.videos} / {chosen.lives}</dd></div>
-              <div><dt>BD</dt><dd>{data.bds.find((b) => b.id === creator.get(chosen.username)?.bd_id)?.name ?? "Nobody"}</dd></div>
-              <div><dt>TikTok data as of</dt><dd>{day(chosen.asOf)}</dd></div>
-            </dl>
-            <div className="ad-bar">
-              {creator.get(chosen.username)
-                ? <button type="button" className="ad-btn-ghost" onClick={() => onOpen(creator.get(chosen.username)!.id)}>Open creator</button>
-                : <button type="button" className="ad-btn-ghost" onClick={() => void add(chosen)}>Add to Affiliates</button>}
-              <a className="ad-btn-ghost" href={`https://www.tiktok.com/@${chosen.username}`} target="_blank" rel="noreferrer">Open TikTok</a>
-            </div>
-          </section>
+          <SamplePanel key={key(chosen)} sample={chosen} save={save} message={tell(chosen)} phone={creator.get(chosen.username)?.whatsapp ?? null}>
+            {creator.get(chosen.username)
+              ? <button type="button" className="ad-btn-ghost" onClick={() => onOpen(creator.get(chosen.username)!.id)}>Profile</button>
+              : <button type="button" className="ad-btn-ghost" onClick={() => void add(chosen)}>Add</button>}
+          </SamplePanel>
         )}
       </div>
     </>
@@ -153,43 +141,90 @@ export function DayBadge({ sample }: { sample: Pick<Sample, "group" | "videos" |
   return f && <span className={`aos-day ${f.level}`}>Day {f.days}{sample.track?.seeded ? "+" : ""} / {CONTENT_DAYS}</span>;
 }
 
-const STEPS = [["Requested", "requested_on"], ["To ship", "approved_on"], ["Shipped", "shipped_on"], ["Delivered", "delivered_on"], ["Video posted", "posted_on"]] as const;
-function Steps({ sample }: { sample: Sample }) {
+const STEPS = [
+  ["Requested", "requested_on", "M9 4h6v3H9zM9 5H6v15h12V5h-3M9 12h6M9 16h4"],
+  ["Approved", "approved_on", "M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10"],
+  ["Shipped", "shipped_on", "M3 6h11v10H3zM14 9h4l3 4v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"],
+  ["Delivered", "delivered_on", "M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6"],
+  ["Video posted", "posted_on", "M3 6h13v12H3zM16 10l5-3v10l-5-3"],
+] as const;
+/** What each stage is waiting for, by TikTok's five steps. */
+const NOW = ["Waiting for approval", "Waiting for the seller to ship", "On the way to the creator", "Delivered \u00b7 waiting for video", "Video posted"];
+const Icon = ({ path }: { path: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>
+);
+
+/** The right side: where the picked sample is, and its parcel. */
+export function SamplePanel({ sample, save, message, phone, children }: ParcelProps & { children?: React.ReactNode }) {
   const at = sampleStage(sample.status);
-  return STEPS.map(([name, field], i) => (
-    <div key={name} className={`aos-track${i < at || sample.track?.[field] ? " done" : ""}`}>{name}{sample.track?.[field] && <small>{sample.track.seeded ? "by " : ""}{day(sample.track[field])}</small>}</div>
-  ));
+  const posts = sample.videos + sample.lives;
+  return (
+    <section className="aos-card aos-parcel">
+      <div className="aos-parcel-head">
+        {sample.image ? <img className="aos-pic" src={sample.image} alt="" /> : <span className="aos-pic" />}
+        <div><b>@{sample.username}</b><small>{sample.product}</small></div>
+        {children}
+      </div>
+      <div className={`aos-now s${at > 0 ? at : 0}`}>
+        <span>{at > 0 ? `Step ${at} of 5` : "Stopped"}</span>
+        <b>{at > 0 ? NOW[at - 1] : statusLook(sample.status)[0]}</b>
+        <DayBadge sample={sample} />
+      </div>
+      {at > 0 && (
+        <ol className="aos-line">
+          {STEPS.map(([name, field, path], i) => {
+            const state = i + 1 < at || at === 5 ? "done" : i + 1 === at ? "here" : "todo";
+            const on = state === "todo" ? null : sample.track?.[field];
+            return (
+              <li key={name} className={state} aria-current={state === "here" ? "step" : undefined}>
+                <i><Icon path={path} /></i>
+                <span>{name}</span>
+                <small>{on ? `${sample.track?.seeded ? "by " : ""}${day(on)}` : state === "here" ? "Now" : ""}</small>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {at > 0 && at < 4 && posts > 0 && <p className="aos-note">This creator already has {posts} video{posts > 1 ? "s" : ""} / LIVE for this product.</p>}
+      {at >= 2 && <Parcel sample={sample} save={save} message={message} phone={phone} />}
+    </section>
+  );
 }
 
+type ParcelProps = { sample: Sample; save: (s: Sample, courier: string, tracking: string) => Promise<void>; message: string; phone: string | null };
+
 /** Courier and tracking number, copied by hand from TikTok Partner Center. Nothing is sent from here. */
-function Parcel({ sample, save, message, phone }: { sample: Sample; save: (s: Sample, courier: string, tracking: string) => Promise<void>; message: string; phone: string | null }) {
+function Parcel({ sample, save, message, phone }: ParcelProps) {
   const { toast } = useDemo();
   const [courier, setCourier] = useState(sample.track?.courier ?? "");
   const [tracking, setTracking] = useState(sample.track?.tracking ?? "");
   const [busy, setBusy] = useState(false);
-  const saved = sample.track?.courier && sample.track.tracking;
-  const changed = courier !== (sample.track?.courier ?? "") || cleanTracking(tracking) !== (sample.track?.tracking ?? "");
+  const [editing, setEditing] = useState(false);
+  const saved = Boolean(sample.track?.courier && sample.track.tracking);
   const page = COURIERS[sample.track?.courier ?? ""];
   const copy = (text: string, done: string) => navigator.clipboard.writeText(text).then(() => toast(done)).catch(() => toast("Couldn\u2019t copy."));
-  return (
-    <form className="v2-stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); setBusy(true); void save(sample, courier, tracking).finally(() => setBusy(false)); }}>
-      <label className="v2-small">Courier
-        <select className="np-input" value={courier} onChange={(e) => setCourier(e.target.value)}>
-          <option value="">Choose…</option>{Object.keys(COURIERS).map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
-      </label>
-      <label className="v2-small">Tracking number
-        <input className="np-input" value={tracking} maxLength={50} onChange={(e) => setTracking(e.target.value)} placeholder="From TikTok Partner Center" />
-      </label>
-      {changed && <button type="submit" className="ad-btn-ghost on" disabled={busy}>Save tracking</button>}
-      {saved && !changed && (
+  if (saved && !editing) {
+    return (
+      <div className="aos-ticket">
+        <span>{sample.track!.courier}<button type="button" onClick={() => setEditing(true)}>Edit</button></span>
+        <b>{sample.track!.tracking}</b>
         <div className="ad-bar">
           {phone
-            ? <a className="ad-btn-ghost on" href={`https://wa.me/${phone}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">Send tracking on WhatsApp</a>
-            : <button type="button" className="ad-btn-ghost on" onClick={() => void copy(message, "Message copied")}>Copy tracking message</button>}
-          {page && <a className="ad-btn-ghost" href={page} target="_blank" rel="noreferrer" onClick={() => void copy(sample.track?.tracking ?? "", "Tracking number copied")}>Open courier page</a>}
+            ? <a className="ad-btn-ghost on" href={`https://wa.me/${phone}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">Send on WhatsApp</a>
+            : <button type="button" className="ad-btn-ghost on" onClick={() => void copy(message, "Message copied")}>Copy message</button>}
+          {page && <a className="ad-btn-ghost" href={page} target="_blank" rel="noreferrer" onClick={() => void copy(sample.track!.tracking!, "Tracking number copied")}>Track parcel</a>}
         </div>
-      )}
+      </div>
+    );
+  }
+  return (
+    <form className="aos-ticket" onSubmit={(e) => { e.preventDefault(); setBusy(true); void save(sample, courier, tracking).then(() => setEditing(false)).finally(() => setBusy(false)); }}>
+      <span>Add tracking number</span>
+      <select className="np-input" aria-label="Courier" value={courier} onChange={(e) => setCourier(e.target.value)} required>
+        <option value="">Choose courier…</option>{Object.keys(COURIERS).map((c) => <option key={c} value={c}>{c}</option>)}
+      </select>
+      <input className="np-input" aria-label="Tracking number" value={tracking} maxLength={50} onChange={(e) => setTracking(e.target.value)} placeholder="Number from TikTok Partner Center" required />
+      <button type="submit" className="ad-btn-ghost on" disabled={busy || !courier || !cleanTracking(tracking)}>Save</button>
     </form>
   );
 }
