@@ -104,7 +104,14 @@ export async function sync(report: ReturnType<typeof readSync>) {
   const phones = queued.length ? await json<{ id: string; whatsapp: string | null }[]>(`aos_creators?id=in.(${queued.map((q) => q.creator_id).join(",")})&select=id,whatsapp`) : [];
   const nameOf = new Map(bds.map((b) => [b.id, instanceOf(b.name)]));
   const wanted = await json<{ bd_id: string }[]>(`aos_wa_numbers?state=neq.connected&qr_wanted_at=gte.${encodeURIComponent(new Date(Date.now() - 3 * 60_000).toISOString())}&select=bd_id`);
+  // The only numbers whose messages the program may pass on: that BD's creators, and our other numbers.
+  const contacts = Object.fromEntries(await Promise.all(nums.filter((n) => n.state === "connected" && nameOf.has(n.bd_id)).map(async (n) => {
+    const creators = await json<{ whatsapp: string }[]>(`aos_creators?bd_id=eq.${n.bd_id}&whatsapp=not.is.null&select=whatsapp&limit=1000`);
+    const ours = nums.flatMap((o) => (o.bd_id !== n.bd_id && o.phone ? [o.phone] : []));
+    return [nameOf.get(n.bd_id)!, [...creators.map((c) => c.whatsapp), ...ours]] as const;
+  })));
   return {
+    contacts,
     wantQr: wanted.flatMap((w) => nameOf.get(w.bd_id) ?? []),
     send: queued.flatMap((q) => {
       const instance = nameOf.get(q.bd_id), to = phones.find((p) => p.id === q.creator_id)?.whatsapp;
