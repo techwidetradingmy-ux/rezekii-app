@@ -130,6 +130,14 @@ export async function addCreators(list: NewCreator[], bdId: string | null, by: s
   return added;
 }
 
+/** New sales figures for creators already in the database, from a fresh Kalodata export. Their BD, stage and contact details stay. */
+export async function updateFigures(list: NewCreator[]): Promise<void> {
+  for (let i = 0; i < list.length; i += 500) {
+    const rows = list.slice(i, i + 500).map((c) => ({ handle: c.handle, name: c.name, followers: c.followers, month_gmv: c.month_gmv }));
+    await supabaseRest("aos_creators?on_conflict=handle", send("POST", rows, "resolution=merge-duplicates,return=minimal"));
+  }
+}
+
 /** A paused or unknown BD can't be given creators. */
 export async function isActiveBd(id: string): Promise<boolean> {
   return ((await (await supabaseRest(`aos_bds?id=eq.${id}&active=is.true&select=id`)).json()) as unknown[]).length > 0;

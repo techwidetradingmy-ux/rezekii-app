@@ -14,6 +14,7 @@ import { Guide, Pool, TemplatesPage } from "@/components/admin/affiliate-bd";
 import { Pill, Search, type Tone } from "@/components/admin/bits";
 import { day, when } from "@/components/admin/live-lists";
 import { IMPORT_COLUMNS, myDay, STAGE_NAME, TIERS, tierOf, todoFor, type Tier, type Todo } from "@/modules/affiliate/rules.ts";
+import { kalodataCsv, readSheet } from "@/modules/affiliate/xlsx.ts";
 import type { AffiliateData, Creator } from "@/modules/affiliate/store.ts";
 
 const API = "/api/v2/admin/affiliate";
@@ -23,7 +24,7 @@ const MOST = 2000;
 const rm = (n: number | null) => (n === null ? "—" : `RM ${n.toLocaleString("en-MY", { maximumFractionDigits: 0 })}`);
 const num = (n: number | null) => (n === null ? "—" : n.toLocaleString("en-MY"));
 
-type Reply = { error?: string; added?: number; skipped?: number; moved?: number; problems?: string[] };
+type Reply = { error?: string; added?: number; updated?: number; skipped?: number; moved?: number; problems?: string[] };
 async function post(body: Record<string, unknown>): Promise<Reply> {
   const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
   if (!res) return { error: "No connection. Please try again." };
@@ -274,23 +275,40 @@ function ImportSheet({ data, done, onClose }: { data: AffiliateData; done: Done;
   const [bd, setBd] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Reply | null>(null);
+  const [kalodata, setKalodata] = useState(false);
+  const [problem, setProblem] = useState("");
+  const choose = async (file: File | undefined) => {
+    if (!file) return;
+    setResult(null);
+    setProblem("");
+    const excel = /\.xlsx$/i.test(file.name);
+    try {
+      setCsv(excel ? kalodataCsv(await readSheet(await file.arrayBuffer())) : await file.text());
+      setKalodata(excel);
+    } catch (e) {
+      setCsv("");
+      setKalodata(false);
+      setProblem(e instanceof Error ? e.message : "That file can't be read.");
+    }
+  };
   const run = async () => {
     setBusy(true);
-    const r = await post({ action: "import", csv, bdId: bd || null });
-    if (await done(r, `${r.added ?? 0} creators added`)) setResult(r);
+    const r = await post({ action: "import", csv, bdId: bd || null, update: kalodata });
+    if (await done(r, `${r.added ?? 0} creators added${r.updated ? `, ${r.updated} updated` : ""}`)) setResult(r);
     setBusy(false);
   };
   return (
     <Sheet title="Import list" onClose={onClose} wide>
       <div className="v2-stack" style={{ gap: 10 }}>
-        <p className="v2-small">Paste from a spreadsheet, or choose a CSV file. The first line names the columns; only <b>handle</b> is required: {IMPORT_COLUMNS.join(", ")}.</p>
-        <input type="file" accept=".csv,text/csv,text/plain" aria-label="CSV file" onChange={(e) => void e.target.files?.[0]?.text().then((t) => { setCsv(t); setResult(null); })} />
+        <p className="v2-small">Choose a Kalodata Excel export (new creators are added, sales and followers of existing ones are updated), or a CSV file, or paste from a spreadsheet. The first line names the columns; only <b>handle</b> is required: {IMPORT_COLUMNS.join(", ")}.</p>
+        <input type="file" accept=".xlsx,.csv,text/csv,text/plain" aria-label="Excel or CSV file" onChange={(e) => void choose(e.target.files?.[0])} />
+        {problem && <p className="v2-small" role="alert">{problem}</p>}
         <textarea className="np-input" rows={8} aria-label="Creator list" value={csv} placeholder="handle,name,category,month_gmv" onChange={(e) => { setCsv(e.target.value); setResult(null); }} />
         <BdPick data={data} value={bd} onChange={setBd} />
         <button type="button" className="ad-btn-ghost on" disabled={busy || !csv.trim()} onClick={run}>Import</button>
         {result && (
           <div className="v2-small">
-            <b>{result.added} added.</b> {result.skipped ? `${result.skipped} already in the database (left unchanged).` : ""}
+            <b>{result.added} added.</b> {result.updated ? `${result.updated} updated. ` : ""}{result.skipped ? `${result.skipped} already in the database (left unchanged).` : ""}
             {result.problems?.map((p) => <div key={p}>{p}</div>)}
           </div>
         )}

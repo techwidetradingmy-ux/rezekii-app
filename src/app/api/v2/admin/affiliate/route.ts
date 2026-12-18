@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/app/current-user";
 import { actorName, logActivity } from "@/modules/admin/admins.ts";
 import { cleanPhone, followDays, myDay, readContact, readCreator, readImport, TEMPLATE_KEYS, tierOf, type TemplateKey } from "@/modules/affiliate/rules.ts";
-import { addBd, addCreators, affiliateData, assignCreators, contacts, claimCreator, dailyRecords, useLastMonth, history, isActiveBd, logContact, samples, saveTemplate, stageOf, saveSettings, setBdActive, setWhatsapp, tiktokDetail } from "@/modules/affiliate/store.ts";
+import { addBd, addCreators, affiliateData, assignCreators, contacts, claimCreator, dailyRecords, useLastMonth, history, isActiveBd, logContact, samples, saveTemplate, stageOf, saveSettings, setBdActive, setWhatsapp, tiktokDetail, updateFigures } from "@/modules/affiliate/store.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -60,8 +60,12 @@ export async function POST(req: NextRequest) {
       if (csv.length > 1_000_000) return no("That list is too long. Import it in smaller parts.");
       const { creators, problems } = readImport(csv);
       const added = creators.length ? await addCreators(creators, bdId, by) : 0;
-      if (added) await logActivity(by, "Creators", `Affiliate OS: imported ${added} creators`);
-      return NextResponse.json({ ok: true, added, skipped: creators.length - added, problems: problems.slice(0, 50) });
+      // A Kalodata export also refreshes the figures of the ones already here.
+      const update = b.update === true && creators.length > 0;
+      if (update) await updateFigures(creators);
+      const updated = update ? creators.length - added : 0;
+      if (added || updated) await logActivity(by, "Creators", `Affiliate OS: imported ${added} creators${updated ? `, updated ${updated}` : ""}`);
+      return NextResponse.json({ ok: true, added, updated, skipped: creators.length - added - updated, problems: problems.slice(0, 50) });
     }
     if (b.action === "assign") {
       const ids = Array.isArray(b.ids) ? b.ids.filter((i): i is string => typeof i === "string" && UUID.test(i)).slice(0, 2000) : [];
