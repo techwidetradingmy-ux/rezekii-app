@@ -100,7 +100,7 @@ export function LiveAffiliate() {
     <div className="aos">
       <div className="aos-in v2-in">
         {open && data && <CreatorDetail key={open.id} creator={open} data={data} done={done} post={post} onBack={close} />}
-        <header hidden={!!open}>
+        <header hidden={!!open || page === "WhatsApp"}>
           <div className="aos-eye">{view} view</div>
           <h1>{first} <span>{second}</span></h1>
           <p className="aos-sub">{lead}</p>
