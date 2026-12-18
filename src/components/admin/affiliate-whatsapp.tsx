@@ -1,117 +1,259 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { TODO } from "@/components/admin/affiliate-creator";
 import { fillTemplate, myDay, STAGE_NAME, TEMPLATE_INFO, templatesOf, tierOf, todoFor, type Stage, type TemplateKey } from "@/modules/affiliate/rules.ts";
+import { WARM_DAYS } from "@/modules/affiliate/wa-rules.ts";
 import type { AffiliateData, Creator } from "@/modules/affiliate/store.ts";
+import type { WaMessage, WaState } from "@/modules/affiliate/wa.ts";
 
 const QUICK: [TemplateKey, string][] = [["T1", "👋 Invite"], ["T2", "🎁 Sample"], ["T3", "📦 Sent"], ["T4", "🎬 Video"], ["T5", "💰 Sales"]];
 const STEPS: Stage[] = ["contacted", "replied", "sample", "showcase", "video", "sale"];
 const rm = (n: number | null) => (n === null ? "—" : `RM ${n.toLocaleString("en-MY", { maximumFractionDigits: 0 })}`);
+const clock = (at: string) => new Date(at).toLocaleString("en-MY", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kuala_Lumpur" });
+const hour = (h: number) => (h === 0 || h === 24 ? "12am" : h === 12 ? "12pm" : h < 12 ? `${h}am` : `${h - 12}pm`);
+const API = "/api/v2/admin/affiliate/wa";
 
 /**
- * One WhatsApp area for each BD, in the design the owner approved on 18 Dec 2026.
- * No number is connected yet and nothing is sent: Evolution API and Chatwoot are a later block.
+ * One WhatsApp area for each BD, and the warm-up between our own numbers, in the design the owner approved on 18 Dec 2026.
+ * The numbers are run by a program on the office computer; this page shows what it reported and leaves it instructions.
  */
 export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: string) => void }) {
   const active = data.bds.filter((b) => b.active);
   const [bdId, setBdId] = useState("");
   const [creatorId, setCreatorId] = useState("");
+  const [peerId, setPeerId] = useState("");
+  const [warming, setWarming] = useState(false);
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<"all" | "unread" | "follow">("all");
   const [key, setKey] = useState<TemplateKey | null>(null);
+  const [text, setText] = useState("");
   const [limit, setLimit] = useState(50);
+  const [asked, setAsked] = useState(false);
+  const [wa, setWa] = useState<WaState | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const bd = active.find((b) => b.id === bdId) ?? active[0];
+  const others = active.filter((b) => b.id !== bd?.id);
+  const peer = others.find((b) => b.id === peerId) ?? others[0];
+  const chatWith = warming ? (peer ? `&peer=${peer.id}` : "") : creatorId ? `&creator=${creatorId}` : "";
+  const url = bd ? `${API}?bd=${bd.id}${chatWith}` : null;
+
+  const load = useCallback(async (from: string, stale: () => boolean = () => false) => {
+    const res = await fetch(from, { cache: "no-store" }).catch(() => null);
+    if (stale()) return;
+    if (res?.ok) { const next = (await res.json()) as WaState; if (!stale()) { setWa(next); setError(""); } }
+    else setError("WhatsApp status did not load. Trying again.");
+  }, []);
+  useEffect(() => {
+    if (!url) return;
+    let gone = false;
+    const go = () => void load(url, () => gone);
+    go();
+    const timer = setInterval(go, 5000);
+    return () => { gone = true; clearInterval(timer); };
+  }, [url, load]);
+
   if (!bd) return <p className="v2-muted">No active BD yet. Add one under Manager, BD Ranking.</p>;
-  const reachable = (id: string) => data.creators.filter((c) => c.bd_id === id && c.whatsapp);
-  const mine = reachable(bd.id);
+
+  const post = async (body: Record<string, unknown>) => {
+    setBusy(true);
+    const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bdId: bd.id, ...body }) }).catch(() => null);
+    const message = res?.ok ? "" : ((await res?.json().catch(() => null)) as { error?: string } | null)?.error || "That did not save. Please try again.";
+    if (url) await load(url);
+    setError(message);
+    setBusy(false);
+    return !message;
+  };
+
+  const numberOf = (id: string) => wa?.numbers.find((n) => n.bd_id === id);
+  const isOn = (id: string) => numberOf(id)?.state === "connected";
+  const connected = isOn(bd.id);
+  const mine = data.creators.filter((c) => c.bd_id === bd.id && c.whatsapp);
   const due = (c: Creator) => !!c.next_follow_on && c.next_follow_on <= myDay();
   const find = q.trim().replace(/^@/, "").toLowerCase();
-  // Nothing can be unread until a number is connected.
   const shown = mine.filter((c) => (tab === "all" || (tab === "follow" && due(c))) && (!find || `${c.handle} ${c.name ?? ""}`.toLowerCase().includes(find)));
   const creator = mine.find((c) => c.id === creatorId) ?? null;
   const tier = creator ? tierOf(creator.month_gmv, creator.joined_on) : null;
   const todo = creator ? todoFor(creator, data.settings.protection_days) : null;
-  const message = creator && key ? fillTemplate(templatesOf(data.settings.templates)[key], { Nama: creator.name || creator.handle, BD: bd.name, Komisen: `${data.settings.commission_pct}%` }) : "";
+  const messages = (wa?.messages ?? []).filter((m) => (warming ? m.peer_bd_id !== null && (m.bd_id === peer?.id || m.peer_bd_id === peer?.id) : m.creator_id === creator?.id));
+  const draft = warming ? undefined : [...messages].reverse().find((m) => m.status === "draft");
   const at = creator ? STEPS.indexOf(creator.stage) : -1;
-  const pick = (id: string) => { setBdId(id); setCreatorId(""); setQ(""); setTab("all"); setKey(null); setLimit(50); };
-  const initial = (c: Creator) => (c.name || c.handle).charAt(0).toUpperCase();
+  const clear = () => { setText(""); setKey(null); };
+  const pick = (id: string) => { setBdId(id); setCreatorId(""); setPeerId(""); setQ(""); setTab("all"); setLimit(50); setAsked(false); clear(); };
+  const fill = (k: TemplateKey) => { setKey(k); if (creator) setText(fillTemplate(templatesOf(data.settings.templates)[k], { Nama: creator.name || creator.handle, BD: bd.name, Komisen: `${data.settings.commission_pct}%` })); };
+  const send = async () => { if (creator && (await post({ action: "send", creatorId: creator.id, body: text }))) clear(); };
+  const initial = (s: string) => s.charAt(0).toUpperCase();
+  const bubble = (m: WaMessage) => (
+    <p key={m.id} className={`aos-wa-bubble${m.bd_id === bd.id && m.direction === "out" ? " out" : ""}`}>
+      {m.body}
+      <small>{clock(m.at)}{m.status === "queued" || m.status === "sending" ? " · sending…" : m.status === "failed" ? " · not sent" : ""}</small>
+    </p>
+  );
+  const qr = numberOf(bd.id)?.qr;
+  const connect = (
+    <section className="aos-wa-empty">
+      <h2>Connect <span>{bd.name}</span>&apos;s WhatsApp</h2>
+      {qr && numberOf(bd.id)?.state === "qr" ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a one-off code drawn by the office computer */}
+          <img className="aos-wa-qr" src={qr} alt={`QR code to link ${bd.name}'s WhatsApp`} />
+          <small>WhatsApp → Linked devices → Link a device</small>
+        </>
+      ) : (
+        <>
+          <button type="button" className="aos-wa-go" disabled={busy || !wa?.online || asked} onClick={async () => { if (await post({ action: "qr" })) { setAsked(true); setTimeout(() => setAsked(false), 180_000); } }}>{asked && wa?.online ? "Getting QR code…" : "Show QR code"}</button>
+          {wa && !wa.online && <small>The office computer is not linked to this page yet.</small>}
+        </>
+      )}
+    </section>
+  );
+  const warm = wa?.warm;
+  const linked = active.filter((b) => isOn(b.id)).length;
+  const day = warm?.warm_since ? Math.min(WARM_DAYS, Math.floor((Date.now() - Date.parse(warm.warm_since)) / 86_400_000) + 1) : 0;
+  const setting = (k: "daily_limit" | "from_hour" | "to_hour" | "gap_min" | "gap_max", label: string, options: number[], show: (n: number) => string) => warm && (
+    <label>{label}
+      <select value={warm[k]} disabled={busy} onChange={(e) => void post({ action: "warm-settings", ...warm, [k]: Number(e.target.value) })}>
+        {[...new Set([...options, warm[k]])].sort((a, b) => a - b).map((o) => <option key={o} value={o}>{show(o)}</option>)}
+      </select>
+    </label>
+  );
+  const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const stop = <button type="button" className="aos-wa-stop" disabled={busy} onClick={() => void post({ action: "stop" })}>■ Stop all</button>;
+
   return (
     <>
-      <header>
-        <div className="aos-eye">BD view</div>
-        <h1>{bd.name} <span>WhatsApp</span></h1>
+      <header className="aos-wa-title">
+        <div>
+          <div className="aos-eye">BD view</div>
+          <h1>{warming ? <>Warm <span>Up</span></> : <>{bd.name} <span>WhatsApp</span></>}</h1>
+        </div>
+        <button type="button" className={warming ? "ad-btn-ghost" : "aos-wa-warm"} onClick={() => { setWarming(!warming); setCreatorId(""); clear(); }}>{warming ? "← Back to chats" : "🔥 Warm Up"}</button>
       </header>
       <div className="aos-wa-bds" role="tablist" aria-label="BD">
         {active.map((b, i) => (
           <button key={b.id} type="button" role="tab" aria-selected={b.id === bd.id} className={`aos-wa-bd c${i % 3}${b.id === bd.id ? " on" : ""}`} onClick={() => pick(b.id)}>
             <span className="num">{i + 1}</span>
-            <span><b>{b.name}</b><small>○ Not connected</small></span>
+            <span><b>{b.name}</b><small>{isOn(b.id) ? "● Connected" : "○ Not connected"}</small></span>
           </button>
         ))}
       </div>
-      <div className={`aos-wa${creator ? " open" : ""}`}>
-        <section className="aos-wa-side">
-          <label className="aos-wa-search"><Icon name="search" size={15} /><input aria-label="Search creator" placeholder="Search creator" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-          <div className="aos-wa-tabs">
-            {([["all", "All"], ["unread", "Unread"], ["follow", "Follow up"]] as const).map(([v, l]) => <button key={v} type="button" className={tab === v ? "on" : ""} onClick={() => setTab(v)}>{l}</button>)}
+      {error && <p className="aos-wa-error" role="alert">{error}</p>}
+      {(warming || connected) && (
+        <div className="aos-wa-controls">
+          {warming ? (
+            <>
+              <label className="aos-wa-switch"><input type="checkbox" checked={!!warm?.warm_on} disabled={busy || !warm || (!warm.warm_on && linked < 2)} onChange={(e) => void post({ action: "warm", on: e.target.checked })} />Warm up</label>
+              {setting("daily_limit", "Daily limit", [5, 10, 15, 20, 30], (n) => `${n} msgs`)}
+              {setting("from_hour", "From", range(6, 22), hour)}
+              {setting("to_hour", "To", range(7, 23), hour)}
+              {setting("gap_min", "Gap from", [5, 8, 10, 15, 30], (n) => `${n} min`)}
+              {setting("gap_max", "Gap to", [15, 25, 30, 45, 60], (n) => `${n} min`)}
+            </>
+          ) : (
+            <label className="aos-wa-switch"><input type="checkbox" checked={!!numberOf(bd.id)?.drafts} disabled={busy} onChange={(e) => void post({ action: "drafts", on: e.target.checked })} />Reply drafts</label>
+          )}
+          {stop}
+        </div>
+      )}
+      {warming ? (
+        linked < 2 || !peer ? (
+          <div className="aos-wa solo">
+            <section className="aos-wa-empty">
+              <h2>Connect at least <span>2 numbers</span></h2>
+              {warm?.warm_on && stop}
+              <button type="button" className="aos-wa-go" onClick={() => setWarming(false)}>Back to chats</button>
+            </section>
           </div>
-          <div className="aos-wa-list">
-            {shown.slice(0, limit).map((c) => (
-              <button key={c.id} type="button" className={`aos-wa-chat${c.id === creator?.id ? " on" : ""}`} onClick={() => { setCreatorId(c.id); setKey(null); }}>
-                <span className="aos-wa-face">{initial(c)}</span>
-                <span><b>{c.name || `@${c.handle}`}</b><small>{due(c) ? "Follow up due" : STAGE_NAME[c.stage]}</small></span>
-                <em>{tierOf(c.month_gmv, c.joined_on) ?? ""}</em>
-              </button>
-            ))}
-            {!shown.length && <p className="aos-wa-none">{tab === "unread" ? "No unread messages." : tab === "follow" ? "No follow-up due." : mine.length ? "No creators match." : `${bd.name}'s creators with WhatsApp show here.`}</p>}
-            {shown.length > limit && <button type="button" className="ad-btn-ghost" onClick={() => setLimit(limit + 50)}>Show more ({shown.length - limit})</button>}
-          </div>
-        </section>
-        {!creator ? (
-          <section className="aos-wa-empty">
-            <h2>Connect <span>{bd.name}</span>&apos;s WhatsApp</h2>
-            <ol>
-              <li><b>1</b>Get a new number for {bd.name}</li>
-              <li><b>2</b>Scan the QR code with that phone</li>
-              <li><b>3</b>Warm up, then start chatting</li>
-            </ol>
-            <button type="button" className="aos-wa-go" disabled>Show QR code</button>
-            <small>QR connection is not set up yet.</small>
-          </section>
         ) : (
-          <>
+          <div className="aos-wa open">
+            <section className="aos-wa-side">
+              <div className="aos-wa-list">
+                {others.map((b) => (
+                  <button key={b.id} type="button" className={`aos-wa-chat${b.id === peer.id ? " on" : ""}`} onClick={() => setPeerId(b.id)}>
+                    <span className="aos-wa-face">{active.indexOf(b) + 1}</span>
+                    <span><b>{b.name}</b><small>{isOn(b.id) ? "Connected" : "Not connected"}</small></span>
+                  </button>
+                ))}
+              </div>
+            </section>
             <section className="aos-wa-main">
-              <div className="aos-wa-head">
-                <span className="aos-wa-face">{initial(creator)}</span>
-                <span><b>{creator.name || `@${creator.handle}`}</b><small>@{creator.handle}</small></span>
-                <em>{STAGE_NAME[creator.stage]}</em>
-              </div>
-              <div className="aos-wa-msgs"><span>No messages yet. {bd.name}&apos;s number is not connected.</span></div>
-              <div className="aos-wa-quick">
-                {QUICK.map(([k, label]) => <button key={k} type="button" title={TEMPLATE_INFO[k].name} className={k === key ? "on" : ""} onClick={() => setKey(k)}>{label}</button>)}
-              </div>
-              <div className="aos-wa-send">
-                <textarea rows={message ? 5 : 1} readOnly aria-label="Message" value={message} placeholder="Tap a button above to fill the message" />
-                <button type="button" disabled>Send</button>
-              </div>
+              <div className="aos-wa-head"><span className="aos-wa-face">{active.indexOf(peer) + 1}</span><span><b>{bd.name} ↔ {peer.name}</b><small>Our own numbers</small></span></div>
+              <div className={`aos-wa-msgs${messages.length ? " list" : ""}`}>{messages.length ? messages.map(bubble) : <span>No warm-up messages yet.</span>}</div>
             </section>
             <section className="aos-wa-info">
-              <div className="aos-wa-tier">
-                <small>{[tier ? `TIER ${tier}` : "NO TIER", creator.level ? `Lv ${creator.level}` : null, creator.category].filter(Boolean).join(" · ")}</small>
-                <strong>{rm(creator.month_gmv)}</strong>
-                <small>Sales this month</small>
-              </div>
-              <ol className="aos-wa-steps">
-                {STEPS.map((s, i) => <li key={s} className={i < at ? "done" : i === at ? "now" : ""}>{STAGE_NAME[s]}</li>)}
-              </ol>
-              <p className="aos-wa-next">⏰ Next: {todo ? TODO[todo].name : creator.next_follow_on ? `follow up on ${creator.next_follow_on}` : "nothing due"}</p>
-              <button type="button" className="ad-btn-ghost" onClick={() => onOpen(creator.id)}>Open profile</button>
+              <div className="aos-wa-tier"><small>TODAY · {bd.name}</small><strong>{wa?.today ?? 0}/{warm?.daily_limit ?? 10}</strong><small>messages sent</small></div>
+              <p className="aos-wa-next">{day ? `Day ${day} of ${WARM_DAYS}` : "Not started"}</p>
             </section>
-          </>
-        )}
-      </div>
+          </div>
+        )
+      ) : (
+        <div className={`aos-wa${creator ? " open" : ""}`}>
+          <section className="aos-wa-side">
+            <label className="aos-wa-search"><Icon name="search" size={15} /><input aria-label="Search creator" placeholder="Search creator" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+            <div className="aos-wa-tabs">
+              {([["all", "All"], ["unread", "Unread"], ["follow", "Follow up"]] as const).map(([v, l]) => <button key={v} type="button" className={tab === v ? "on" : ""} onClick={() => setTab(v)}>{l}</button>)}
+            </div>
+            <div className="aos-wa-list">
+              {shown.slice(0, limit).map((c) => (
+                <button key={c.id} type="button" className={`aos-wa-chat${c.id === creator?.id ? " on" : ""}`} onClick={() => { setCreatorId(c.id); clear(); }}>
+                  <span className="aos-wa-face">{initial(c.name || c.handle)}</span>
+                  <span><b>{c.name || `@${c.handle}`}</b><small>{due(c) ? "Follow up due" : STAGE_NAME[c.stage]}</small></span>
+                  <em>{tierOf(c.month_gmv, c.joined_on) ?? ""}</em>
+                </button>
+              ))}
+              {!shown.length && <p className="aos-wa-none">{tab === "unread" ? "No unread messages." : tab === "follow" ? "No follow-up due." : mine.length ? "No creators match." : `${bd.name}'s creators with WhatsApp show here.`}</p>}
+              {shown.length > limit && <button type="button" className="ad-btn-ghost" onClick={() => setLimit(limit + 50)}>Show more ({shown.length - limit})</button>}
+            </div>
+          </section>
+          {!creator ? (
+            connected ? <section className="aos-wa-empty"><h2>Pick a <span>creator</span></h2></section> : connect
+          ) : (
+            <>
+              <section className="aos-wa-main">
+                <div className="aos-wa-head">
+                  <span className="aos-wa-face">{initial(creator.name || creator.handle)}</span>
+                  <span><b>{creator.name || `@${creator.handle}`}</b><small>@{creator.handle}</small></span>
+                  <em>{STAGE_NAME[creator.stage]}</em>
+                </div>
+                <div className={`aos-wa-msgs${messages.some((m) => m.status !== "draft") ? " list" : ""}`}>
+                  {messages.some((m) => m.status !== "draft") ? messages.filter((m) => m.status !== "draft").map(bubble) : <span>{connected ? "No messages yet." : `No messages yet. ${bd.name}'s number is not connected.`}</span>}
+                </div>
+                {draft && (
+                  <div className="aos-wa-draft">
+                    <small>DRAFT · not sent</small>
+                    <p>{draft.body}</p>
+                    <button type="button" className="aos-wa-go" disabled={busy || !connected} onClick={() => void post({ action: "send", creatorId: creator.id, body: draft.body, draftId: draft.id })}>Send</button>
+                    <button type="button" className="ad-btn-ghost" disabled={busy} onClick={async () => { const body = draft.body; if (await post({ action: "discard", draftId: draft.id })) setText(body); }}>Edit</button>
+                    <button type="button" className="ad-btn-ghost" disabled={busy} onClick={() => void post({ action: "discard", draftId: draft.id })}>Discard</button>
+                  </div>
+                )}
+                <div className="aos-wa-quick">
+                  {QUICK.map(([k, label]) => <button key={k} type="button" title={TEMPLATE_INFO[k].name} className={k === key ? "on" : ""} onClick={() => fill(k)}>{label}</button>)}
+                </div>
+                <div className="aos-wa-send">
+                  <textarea rows={text ? 5 : 1} aria-label="Message" value={text} maxLength={4000} placeholder="Write a message, or tap a button above" onChange={(e) => setText(e.target.value)} />
+                  <button type="button" disabled={busy || !connected || !text.trim()} onClick={() => void send()}>Send</button>
+                </div>
+              </section>
+              <section className="aos-wa-info">
+                {!connected && <button type="button" className="aos-wa-go" onClick={() => setCreatorId("")}>Connect WhatsApp</button>}
+                <div className="aos-wa-tier">
+                  <small>{[tier ? `TIER ${tier}` : "NO TIER", creator.level ? `Lv ${creator.level}` : null, creator.category].filter(Boolean).join(" · ")}</small>
+                  <strong>{rm(creator.month_gmv)}</strong>
+                  <small>Sales this month</small>
+                </div>
+                <ol className="aos-wa-steps">
+                  {STEPS.map((s, i) => <li key={s} className={i < at ? "done" : i === at ? "now" : ""}>{STAGE_NAME[s]}</li>)}
+                </ol>
+                <p className="aos-wa-next">⏰ Next: {todo ? TODO[todo].name : creator.next_follow_on ? `follow up on ${creator.next_follow_on}` : "nothing due"}</p>
+                <button type="button" className="ad-btn-ghost" onClick={() => onOpen(creator.id)}>Open profile</button>
+              </section>
+            </>
+          )}
+        </div>
+      )}
     </>
   );
 }

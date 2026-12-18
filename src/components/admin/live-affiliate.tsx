@@ -48,7 +48,7 @@ const HEAD: Record<Page, [string, string, string]> = {
   "Pool & Links": ["Pick A Creator,", "Send A Link.", "Creators with no BD yet. Send one a product link."],
   Templates: ["Ready Messages.", "One Tap To Copy.", "T1 to T5 for every step."],
   Samples: ["Sample", "Tracking", "Who asked for a sample, and who still has to post."],
-  WhatsApp: ["One WhatsApp", "Per BD", "Pick a BD to see its chats. No number is connected yet."],
+  WhatsApp: ["One WhatsApp", "Per BD", "Pick a BD to see its chats."],
   Settings: ["The Rules Of", "Affiliate OS", "Commission, protection days and penalty."],
   Today: ["What To Do", "Today.", "One BD's day. BD sign-in comes later, so pick the BD here."],
   "How It Works": ["From Stranger To", "Selling Creator.", "6 steps from first message to first sale."],
