@@ -24,6 +24,7 @@ test("numbers and phones", () => {
   assert.deepEqual(["12,500", "RM12.5k", "1.2M", "", "lots"].map(amount), [12500, 12500, 1200000, null, null]);
   assert.equal(cleanPhone("012-345 6789"), "60123456789");
   assert.equal(cleanPhone("123"), null);
+  for (const typed of ["+60 12-345 6789", "60123456789", "+60 012 345 6789"]) assert.equal(cleanPhone(typed), "60123456789", typed);
 });
 
 test("a value that can't be read is refused, not dropped", () => {

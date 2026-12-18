@@ -28,6 +28,7 @@ export function cleanPhone(value: unknown): string | null {
   let d = String(value ?? "").replace(/\D/g, "");
   if (d.startsWith("0")) d = `6${d}`;
   else if (/^1\d{8,9}$/.test(d)) d = `60${d}`; // Kalodata drops the leading 0 of Malaysian mobiles
+  d = d.replace(/^600(?=1)/, "60"); // "+60 012..." typed with both
   return d.length >= 9 && d.length <= 15 ? d : null;
 }
 

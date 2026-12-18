@@ -214,7 +214,7 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
           <section className="aos-card">
             <header><b>WhatsApp</b></header>
             <form className="v2-stack" style={{ gap: 8 }} onSubmit={savePhone}>
-              <input ref={phoneAt} className="np-input" inputMode="tel" aria-label="WhatsApp number" placeholder="012-345 6789" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <input ref={phoneAt} className="np-input" inputMode="tel" aria-label="WhatsApp number" value={phone} onChange={(e) => setPhone(e.target.value)} />
               <button type="submit" className="ad-btn-ghost on">Save number</button>
             </form>
             {!c.whatsapp && (
