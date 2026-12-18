@@ -1,4 +1,5 @@
 /** Affiliate OS rules with no database in them, shared by the server, the screen and the tests. */
+import { CAT } from "../rankings/build.ts";
 
 export type Tier = "S" | "A" | "B" | "C" | "N";
 export const NEW_DAYS = 45;
@@ -276,4 +277,12 @@ export function sampleGroup(status: string | null | undefined): SampleGroup | nu
   if (s === "contentpending") return "waiting";
   if (s === "completed") return "completed";
   return s === "overduecancelled" ? "overdue" : null;
+}
+
+/** What TikTok's profile says a creator sells most: the level-1 category with the biggest share of their sales, else the first one listed. */
+export function topCategory(ids: unknown, shares: unknown): string | null {
+  const ranked = (Array.isArray(shares) ? (shares as { category_id: string; value: string }[]) : [])
+    .slice().sort((a, b) => Number(b.value) - Number(a.value)).map((s) => s.category_id);
+  const id = [...ranked, ...(Array.isArray(ids) ? (ids as string[]) : [])].find((c) => CAT[c]);
+  return id ? CAT[id] : null;
 }

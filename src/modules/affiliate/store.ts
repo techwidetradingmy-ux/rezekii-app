@@ -1,5 +1,5 @@
 import { supabaseRest } from "../../integrations/supabase/rest.ts";
-import { sampleGroup, ttProducts, ttStats, type NewContact, type NewCreator, type Stage, type SampleGroup, type TemplateKey, type Templates, type TtProduct, type TtRow, type TtStats } from "./rules.ts";
+import { sampleGroup, topCategory, ttProducts, ttStats, type NewContact, type NewCreator, type Stage, type SampleGroup, type TemplateKey, type Templates, type TtProduct, type TtRow, type TtStats } from "./rules.ts";
 
 export type Bd = { id: string; name: string; email: string | null; active: boolean };
 export type Creator = NewCreator & { id: string; bd_id: string | null; bd_since: string | null; created_at: string; stage: Stage; last_contact_at: string | null; next_follow_on: string | null; tt?: TtStats | null; month?: Month | null };
@@ -46,6 +46,27 @@ async function withTikTok(creators: Creator[]): Promise<Creator[]> {
   const by = new Map<string, TtRow[]>();
   for (const r of await ttRows(creators.map((c) => c.handle))) by.set(r.username, [...(by.get(r.username) ?? []), r]);
   return creators.map((c) => { const rows = by.get(c.handle); return { ...c, tt: rows ? ttStats(rows) : null }; });
+}
+
+type RawProfile = { username: string; tt_level: number | null; ids: unknown; shares: unknown };
+
+/**
+ * Level and category come from TikTok's profile wherever we have none of our own, so the list and its filters
+ * show what the creator page shows. A profile that fails to load leaves the rest of the page usable.
+ */
+async function withProfiles(creators: Creator[]): Promise<Creator[]> {
+  const by = new Map<string, { level: number | null; category: string | null }>();
+  try {
+    for (let i = 0; i < creators.length; i += 100) {
+      const names = creators.slice(i, i + 100).map((c) => `"${c.handle}"`).join(",");
+      const rows = (await (await supabaseRest(`market_creators?username=in.(${encodeURIComponent(names)})&select=username,tt_level,ids:detail->category_ids,shares:detail->category_gmv_distribution&limit=1000`)).json()) as RawProfile[];
+      for (const r of rows) {
+        const had = by.get(r.username);
+        by.set(r.username, { level: had?.level ?? r.tt_level, category: had?.category ?? topCategory(r.ids, r.shares) });
+      }
+    }
+  } catch (err) { console.error("[affiliate] profiles", err instanceof Error ? err.message : err); }
+  return creators.map((c) => ({ ...c, level: c.level ?? by.get(c.handle)?.level ?? null, category: c.category ?? by.get(c.handle)?.category ?? null }));
 }
 
 type Profile = { nickname?: string; follower_count?: number; gmv_range?: { formatted_range?: string } } | null;
@@ -111,7 +132,7 @@ export async function setWhatsapp(creatorId: string, phone: string | null): Prom
 
 export async function affiliateData(): Promise<AffiliateData> {
   const [creators, bds, settings] = await Promise.all([
-    allCreators().then(withTikTok).then(withMonths),
+    allCreators().then(withProfiles).then(withTikTok).then(withMonths),
     supabaseRest("aos_bds?select=id,name,email,active&order=name").then((r) => r.json() as Promise<Bd[]>),
     supabaseRest("aos_settings?select=commission_pct,protection_days,churn_penalty,templates&limit=1").then((r) => r.json() as Promise<Settings[]>),
   ]);

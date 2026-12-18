@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage, ttProducts, ttStats, sampleGroup } from "./rules.ts";
+import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage, ttProducts, ttStats, sampleGroup, topCategory } from "./rules.ts";
 
 test("tiers follow this month's sales", () => {
   assert.deepEqual([100_000, 99_999.99, 10_000, 9_999, 1_000, 999, 0].map((g) => tierOf(g, null)), ["S", "A", "A", "B", "B", "C", "C"]);
@@ -91,4 +91,10 @@ test("sample statuses fall into the Samples page groups", () => {
   assert.deepEqual(["Pending", "AWAITING_SHIPMENT", "Shipped", "ContentPending", "Completed", "OverdueCancelled"].map(sampleGroup),
     ["pending", "shipping", "shipping", "waiting", "completed", "overdue"]);
   assert.deepEqual(["NotRequested", "RejectCancelled", "", null].map(sampleGroup), [null, null, null, null]);
+});
+
+test("category is the one with most of their sales", () => {
+  assert.equal(topCategory(["600024"], [{ category_id: "-1", value: "0.9" }, { category_id: "601450", value: "0.1" }, { category_id: "700645", value: "0.3" }]), "Health");
+  assert.equal(topCategory(["600024"], null), "Kitchenware");
+  assert.equal(topCategory(null, []), null);
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { useDemo } from "@/components/demo";
@@ -55,7 +55,8 @@ export function LiveAffiliate() {
   const { toast } = useDemo();
   const [data, setData] = useState<AffiliateData | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const slug = usePathname().split("/")[3] ?? "";
+  const path = usePathname();
+  const slug = path.split("/")[3] ?? "";
   const page: Page = SLUG[slug as keyof typeof SLUG] ?? "Overview";
   const view = BD_PAGES.includes(page) ? "BD" : "Manager";
   const load = () =>
@@ -70,16 +71,16 @@ export function LiveAffiliate() {
     return true;
   };
   // A creator opened from a list shows in place of it; the list stays as it was underneath.
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [seen, setSeen] = useState(slug);
-  if (seen !== slug) { setSeen(slug); setOpenId(null); }
-  const show = (id: string) => { setOpenId(id); window.scrollTo({ top: 0 }); };
+  // It is kept in the address, so the menu tab and the browser's back button both return to the list.
+  const openId = useSearchParams().get("creator");
+  const show = (id: string) => { window.history.pushState(null, "", `${path}?creator=${id}`); window.scrollTo({ top: 0 }); };
+  const close = () => window.history.pushState(null, "", path);
   const open = data?.creators.find((c) => c.id === openId);
   const [first, second, lead] = HEAD[page];
   return (
     <div className="aos">
       <div className="aos-in v2-in">
-        {open && data && <CreatorDetail key={open.id} creator={open} data={data} done={done} post={post} onBack={() => setOpenId(null)} />}
+        {open && data && <CreatorDetail key={open.id} creator={open} data={data} done={done} post={post} onBack={close} />}
         <header hidden={!!open}>
           <div className="aos-eye">{view} view</div>
           <h1>{first} <span>{second}</span></h1>
