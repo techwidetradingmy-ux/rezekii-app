@@ -30,11 +30,12 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const [key, setKey] = useState<TemplateKey | null>(null);
   const [text, setText] = useState("");
   const [limit, setLimit] = useState(50);
-  const [asked, setAsked] = useState(false);
+  const [asked, setAsked] = useState(""); // the BD whose QR code was just asked for
   const [wa, setWa] = useState<WaState | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const bd = active.find((b) => b.id === bdId) ?? active[0];
+  const waiting = !!bd && asked === bd.id && !wa?.numbers.find((n) => n.bd_id === bd.id)?.qr;
   const others = active.filter((b) => b.id !== bd?.id);
   const peer = others.find((b) => b.id === peerId) ?? others[0];
   const chatWith = warming ? (peer ? `&peer=${peer.id}` : "") : creatorId ? `&creator=${creatorId}` : "";
@@ -51,9 +52,10 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
     let gone = false;
     const go = () => void load(url, () => gone);
     go();
-    const timer = setInterval(go, 5000);
+    // Look more often while a QR code is on its way.
+    const timer = setInterval(go, waiting ? 1500 : 5000);
     return () => { gone = true; clearInterval(timer); };
-  }, [url, load]);
+  }, [url, load, waiting]);
 
   if (!bd) return <p className="v2-muted">No active BD yet. Add one under Manager, BD Ranking.</p>;
 
@@ -81,7 +83,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const draft = warming ? undefined : [...messages].reverse().find((m) => m.status === "draft");
   const at = creator ? STEPS.indexOf(creator.stage) : -1;
   const clear = () => { setText(""); setKey(null); };
-  const pick = (id: string) => { setBdId(id); setCreatorId(""); setPeerId(""); setQ(""); setTab("all"); setLimit(50); setAsked(false); clear(); };
+  const pick = (id: string) => { setBdId(id); setCreatorId(""); setPeerId(""); setQ(""); setTab("all"); setLimit(50); clear(); };
   const fill = (k: TemplateKey) => { setKey(k); if (creator) setText(fillTemplate(templatesOf(data.settings.templates)[k], { Nama: creator.name || creator.handle, BD: bd.name, Komisen: `${data.settings.commission_pct}%` })); };
   const send = async () => { if (creator && (await post({ action: "send", creatorId: creator.id, body: text }))) clear(); };
   const initial = (s: string) => s.charAt(0).toUpperCase();
@@ -103,7 +105,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
         </>
       ) : (
         <>
-          <button type="button" className="aos-wa-go" disabled={busy || !wa?.online || asked} onClick={async () => { if (await post({ action: "qr" })) { setAsked(true); setTimeout(() => setAsked(false), 180_000); } }}>{asked && wa?.online ? "Getting QR code…" : "Show QR code"}</button>
+          <button type="button" className="aos-wa-go" disabled={busy || !wa?.online || asked === bd.id} onClick={async () => { if (await post({ action: "qr" })) { setAsked(bd.id); const id = bd.id; setTimeout(() => setAsked((now) => (now === id ? "" : now)), 180_000); } }}>{asked === bd.id && wa?.online ? "Getting QR code…" : "Show QR code"}</button>
           {wa && !wa.online && <small>The office computer is not linked to this page yet.</small>}
         </>
       )}
