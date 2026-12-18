@@ -3,66 +3,139 @@
 import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { Pill } from "@/components/admin/bits";
-import { funnelOf, myDay } from "@/modules/affiliate/rules.ts";
+import { funnelOf, myDay, tierOf, TIERS } from "@/modules/affiliate/rules.ts";
 import type { AffiliateData } from "@/modules/affiliate/store.ts";
 
 type Reply = { error?: string };
 type Props = { data: AffiliateData; done: (r: Reply, message: string) => Promise<boolean>; post: (body: Record<string, unknown>) => Promise<Reply> };
 const got = (v: number) => (v ? v.toLocaleString("en-MY") : "—");
+const short = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 1e4 ? `${(v / 1e3).toFixed(1)}K` : Math.round(v).toLocaleString("en-MY"));
+const COLOURS = ["#00a862", "#2563eb", "#7c3aed", "#d97706", "#0891b2", "#db2777"];
+type Entry = { id: string; name: string; colour: string; value: number };
 
-/** The BDs in order of sales or videos this month, with adding and pausing a BD in the same place. */
+/** The first three on steps: second, first, third. The rest are listed underneath. A zero takes no place. */
+function Podium({ title, note, list, money }: { title: string; note: string; list: Entry[]; money?: boolean }) {
+  const ranked = [...list].sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+  const show = (v: number) => (v ? `${money ? "RM " : ""}${short(v)}` : "—");
+  const steps = [1, 0, 2].filter((i) => ranked[i]);
+  return (
+    <section className="aos-card">
+      <header><b>{title}</b><span>{note}</span></header>
+      <div className="aos-podium">
+        {steps.map((i) => {
+          const r = ranked[i];
+          const place = r.value ? i + 1 : 0;
+          return (
+            <div key={r.id} className="aos-step" style={{ ["--c" as string]: r.colour }}>
+              <span className="aos-crown" aria-hidden="true">{place === 1 ? "👑" : ""}</span>
+              <strong>{show(r.value)}</strong>
+              <span className="aos-who"><i />{r.name}</span>
+              <div className={`aos-block p${place || 3}`}><em>{place || "—"}</em></div>
+            </div>
+          );
+        })}
+      </div>
+      {ranked.slice(3).map((r, i) => <div key={r.id} className="aos-rest"><span>{i + 4}. {r.name}</span><b>{show(r.value)}</b></div>)}
+    </section>
+  );
+}
+
+/** The BD ranking: podiums for sales and videos, sample to sale and tier mix, then adding and pausing a BD. */
 export function BdRanking({ data, done, post }: Props) {
-  const [by, setBy] = useState<"sales" | "videos">("sales");
+  const [period, setPeriod] = useState<"month" | "all">("all");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const month = myDay().slice(0, 7);
-  const rows = data.bds.map((b) => {
+  // A paused BD with no creators has been cancelled: it is not shown.
+  const rows = data.bds.filter((b) => b.active || data.creators.some((c) => c.bd_id === b.id)).map((b, i) => {
     const mine = data.creators.filter((c) => c.bd_id === b.id);
     return {
-      b, creators: mine.length, posted: funnelOf(mine).posted,
+      b, id: b.id, name: b.name, colour: COLOURS[i % COLOURS.length],
+      creators: mine.length, posted: funnelOf(mine).posted,
       outreach: mine.filter((c) => c.last_contact_at && myDay(new Date(c.last_contact_at)).startsWith(month)).length,
-      videos: mine.reduce((n, c) => n + (c.month?.videos ?? 0), 0),
-      sales: Math.round(mine.reduce((n, c) => n + (c.month?.paid ?? 0), 0)),
+      videos: mine.reduce((n, c) => n + ((period === "all" ? c.tt?.videos : c.month?.videos) ?? 0), 0),
+      sales: Math.round(mine.reduce((n, c) => n + ((period === "all" ? c.tt?.paid : c.month?.paid) ?? 0), 0)),
+      funnel: [
+        mine.filter((c) => c.tt && c.tt.samplesDone + c.tt.samplesWaiting > 0).length,
+        mine.filter((c) => c.tt && c.tt.videos + c.tt.lives > 0).length,
+        mine.filter((c) => c.tt && c.tt.paid > 0).length,
+      ],
+      tiers: TIERS.map((t) => mine.filter((c) => tierOf(c.month_gmv, c.joined_on) === t).length),
     };
-  }).sort((x, y) => Number(y.b.active) - Number(x.b.active) || y[by] - x[by] || y.creators - x.creators);
+  });
+  const most = Math.max(1, ...rows.flatMap((r) => r.funnel));
   const since = data.creators.map((c) => c.month?.since).filter((d): d is string => !!d).sort()[0];
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     if (await done(await post({ action: "bd", name, email }), "BD added")) { setName(""); setEmail(""); }
   };
+  const when = period === "all" ? "All time" : "This month";
   return (
-    <section className="aos-card v2-stack" style={{ gap: 12 }}>
+    <div className="v2-stack" style={{ gap: 14 }}>
       <div className="ad-bar">
-        <button type="button" className={`ad-btn-ghost${by === "sales" ? " on" : ""}`} aria-pressed={by === "sales"} onClick={() => setBy("sales")}>By sales</button>
-        <button type="button" className={`ad-btn-ghost${by === "videos" ? " on" : ""}`} aria-pressed={by === "videos"} onClick={() => setBy("videos")}>By videos</button>
+        <button type="button" className={`ad-btn-ghost${period === "month" ? " on" : ""}`} aria-pressed={period === "month"} onClick={() => setPeriod("month")}>This Month</button>
+        <button type="button" className={`ad-btn-ghost${period === "all" ? " on" : ""}`} aria-pressed={period === "all"} onClick={() => setPeriod("all")}>All Time</button>
+        <span className="aos-note">{period === "month" && since ? `Recorded since ${since}` : "Sales and videos in our TikTok campaigns"}</span>
       </div>
-      <div className="v2-tablewrap">
-        <table className="v2-table ad-table">
-          <thead><tr><th>#</th><th>BD</th><th className="num">Sales this month</th><th className="num">Videos this month</th><th className="num">Creators</th><th className="num">Contacted this month</th><th className="num">Posted</th><th>Status</th><th /></tr></thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={r.b.id}>
-                <td>{r.b.active && r[by] > 0 ? i + 1 : "—"}</td>
-                <td><b>{r.b.name}</b>{r.b.email && <div className="v2-small">{r.b.email}</div>}</td>
-                <td className="num">{r.sales ? `RM ${got(r.sales)}` : "—"}</td>
-                <td className="num">{got(r.videos)}</td>
-                <td className="num">{got(r.creators)}</td>
-                <td className="num">{got(r.outreach)}</td>
-                <td className="num">{got(r.posted)}</td>
-                <td><Pill tone={r.b.active ? "ok" : "mute"}>{r.b.active ? "Active" : "Paused"}</Pill></td>
-                <td><button type="button" className="ad-btn-ghost" onClick={async () => void done(await post({ action: "bd-active", bdId: r.b.id, active: !r.b.active }), r.b.active ? "BD paused" : "BD active")}>{r.b.active ? "Pause" : "Activate"}</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!data.bds.length && <p className="v2-muted">No BDs yet. Add your first one below.</p>}
-      <p className="aos-note">Sales and videos are what each BD&apos;s creators did in our TikTok campaigns{since ? `, recorded since ${since}` : ""}. A paused BD gets no new creators; their current creators stay until you move them.</p>
-      <form className="ad-bar" onSubmit={add}>
-        <input className="np-input" style={{ flex: "1 1 160px" }} required aria-label="BD name" placeholder="BD name" value={name} onChange={(e) => setName(e.target.value)} />
-        <input className="np-input" style={{ flex: "1 1 200px" }} type="email" aria-label="BD email" placeholder="Email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <button type="submit" className="ad-btn-ghost on"><Icon name="plus" size={15} /> Add BD</button>
-      </form>
-    </section>
+      {!rows.length ? <p className="v2-muted">No BDs yet. Add your first one below.</p> : (
+        <>
+          <div className="aos-two">
+            <Podium title="Sales Via Us" note={when} money list={rows.map((r) => ({ id: r.id, name: r.name, colour: r.colour, value: r.sales }))} />
+            <Podium title="Videos" note={when} list={rows.map((r) => ({ id: r.id, name: r.name, colour: r.colour, value: r.videos }))} />
+          </div>
+          <div className="aos-two">
+            <section className="aos-card">
+              <header><b>Sample To Sale, By BD</b><span>Got sample · Posted · Made sales</span></header>
+              <div className="aos-groups">
+                {rows.map((r) => (
+                  <div key={r.id}>
+                    <div className="aos-bars">{r.funnel.map((n, i) => <span key={i} title={["Got sample", "Posted", "Made sales"][i]}><b>{n}</b><i className={`s${i}`} style={{ height: `${(n / most) * 100}px` }} /></span>)}</div>
+                    <span className="aos-who" style={{ ["--c" as string]: r.colour }}><i />{r.name}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+            <section className="aos-card">
+              <header><b>Tier Mix, By BD</b><span>By monthly sales</span></header>
+              {rows.map((r) => (
+                <div key={r.id} className="aos-mix">
+                  <span className="aos-who" style={{ ["--c" as string]: r.colour }}><i />{r.name}</span>
+                  <div>
+                    <div className="aos-mixbar">{TIERS.map((t, i) => (r.tiers[i] ? <i key={t} className={`t${t}`} style={{ flex: r.tiers[i] }} /> : null))}</div>
+                    <div className="aos-mixkey">{TIERS.map((t, i) => (r.tiers[i] ? <span key={t}><i className={`t${t}`} />{t} {r.tiers[i]}</span> : null))}</div>
+                  </div>
+                </div>
+              ))}
+            </section>
+          </div>
+        </>
+      )}
+      <section className="aos-card v2-stack" style={{ gap: 12 }}>
+        <header><b>BD Team</b><span>Add or pause a BD</span></header>
+        <div className="v2-tablewrap">
+          <table className="v2-table ad-table">
+            <thead><tr><th>BD</th><th className="num">Creators</th><th className="num">Contacted this month</th><th className="num">Posted</th><th>Status</th><th /></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td><b>{r.b.name}</b>{r.b.email && <div className="v2-small">{r.b.email}</div>}</td>
+                  <td className="num">{got(r.creators)}</td>
+                  <td className="num">{got(r.outreach)}</td>
+                  <td className="num">{got(r.posted)}</td>
+                  <td><Pill tone={r.b.active ? "ok" : "mute"}>{r.b.active ? "Active" : "Paused"}</Pill></td>
+                  <td><button type="button" className="ad-btn-ghost" onClick={async () => void done(await post({ action: "bd-active", bdId: r.b.id, active: !r.b.active }), r.b.active ? "BD paused" : "BD active")}>{r.b.active ? "Pause" : "Activate"}</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="aos-note">A paused BD gets no new creators; their current creators stay until you move them.</p>
+        <form className="ad-bar" onSubmit={add}>
+          <input className="np-input" style={{ flex: "1 1 160px" }} required aria-label="BD name" placeholder="BD name" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="np-input" style={{ flex: "1 1 200px" }} type="email" aria-label="BD email" placeholder="Email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <button type="submit" className="ad-btn-ghost on"><Icon name="plus" size={15} /> Add BD</button>
+        </form>
+      </section>
+    </div>
   );
 }

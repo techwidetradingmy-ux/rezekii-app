@@ -160,3 +160,30 @@
 
 .aos-days { display: flex; align-items: flex-end; gap: 4px; height: 90px; margin: 12px 0; }
 .aos-days i { flex: 1; max-width: 28px; background: #2bb684; border-radius: 4px 4px 0 0; }
+
+/* BD Ranking */
+.aos-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.aos-podium { display: flex; justify-content: center; align-items: flex-end; gap: 12px; border-bottom: 1px solid var(--line); }
+.aos-step { flex: 1; max-width: 150px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.aos-step strong { font-size: 20px; }
+.aos-crown { font-size: 18px; min-height: 24px; }
+.aos-who { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
+.aos-who i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.aos-block { width: 100%; display: flex; justify-content: center; padding-top: 14px; border-top: 4px solid var(--c); border-radius: 12px 12px 0 0; background: linear-gradient(color-mix(in srgb, var(--c) 18%, #fff), #fff); }
+.aos-block.p1 { height: 150px; } .aos-block.p2 { height: 108px; } .aos-block.p3 { height: 78px; }
+.aos-block em { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #9aa3ad; color: #6b7280; background: #fff; font-style: normal; font-weight: 700; }
+.aos-block.p1 em { border-color: #d4a72c; color: #b8860b; }
+.aos-rest { display: flex; justify-content: space-between; padding: 8px 4px 0; font-size: 13px; }
+.aos-groups { display: flex; justify-content: space-around; align-items: flex-end; gap: 12px; }
+.aos-groups > div { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.aos-bars { display: flex; align-items: flex-end; gap: 6px; }
+.aos-bars span { display: flex; flex-direction: column; align-items: center; font-size: 12px; }
+.aos-bars i { width: 24px; min-height: 2px; border-radius: 6px 6px 0 0; }
+.aos-bars .s0 { background: #a7e8c8; } .aos-bars .s1 { background: #22c07a; } .aos-bars .s2 { background: #05764a; }
+.aos-mix { display: grid; grid-template-columns: 70px 1fr; gap: 10px; margin-bottom: 14px; }
+.aos-mixbar { display: flex; gap: 2px; height: 16px; border-radius: 8px; overflow: hidden; background: #eef2f0; }
+.aos-mixkey { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; font-size: 12px; }
+.aos-mixkey span { display: inline-flex; align-items: center; gap: 4px; }
+.aos-mixkey i { width: 9px; height: 9px; border-radius: 3px; }
+.aos-mix .tS, .aos-mixkey .tS { background: #1a1608; } .aos-mix .tA, .aos-mixkey .tA { background: #0fa968; } .aos-mix .tB, .aos-mixkey .tB { background: #2563eb; }
+.aos-mix .tC, .aos-mixkey .tC { background: #b8c2be; } .aos-mix .tN, .aos-mixkey .tN { background: #e0a020; }
