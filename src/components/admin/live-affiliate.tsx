@@ -412,11 +412,11 @@ function Rules({ data, done }: { data: AffiliateData; done: Done }) {
         <label className="v2-small">Churn penalty (RM, only for reasons the BD controls)<input className="np-input" inputMode="decimal" placeholder="Not decided yet" value={penalty} onChange={(e) => setPenalty(e.target.value)} /></label>
         <button type="submit" className="ad-btn-ghost on">Save</button>
       </form>
-      <p className="v2-small">Tiers by sales this month: S RM 100K and up, A RM 10K to 100K, B RM 1K to 10K, C under RM 1K. N: first 45 days with us.</p>
+      <p className="v2-small">Tiers by sales this month: S RM 100K and up, A RM 10K to 100K, B RM 1K to 10K, C under RM 1K. N: first 45 days with us. Every BD and the Manager can work and assign any tier.</p>
       <div className="v2-tablewrap">
         <table className="v2-table ad-table">
-          <thead><tr><th>Tier</th><th>Who handles</th><th>Sample</th><th>Follow-up</th></tr></thead>
-          <tbody>{TIERS.map((t) => <tr key={t}><td><b>{t}</b></td><td>{TIER_PLAY[t].who}</td><td>{TIER_PLAY[t].sample}</td><td>{TIER_PLAY[t].follow}</td></tr>)}</tbody>
+          <thead><tr><th>Tier</th><th>Sample</th><th>Follow-up</th></tr></thead>
+          <tbody>{TIERS.map((t) => <tr key={t}><td><b>{t}</b></td><td>{TIER_PLAY[t].sample}</td><td>{TIER_PLAY[t].follow}</td></tr>)}</tbody>
         </table>
       </div>
     </section>

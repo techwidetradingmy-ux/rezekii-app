@@ -108,6 +108,12 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
     if (await done(await post({ action: "contact", id: c.id, contact: { channel: "", stage, note: "", next_follow_on: keptDate(c) } }), `Stage: ${STAGE_NAME[stage]}`)) setSaved((n) => n + 1);
     setBusy(false);
   };
+  const assign = async (to: string) => {
+    setBusy(true);
+    const r = await post({ action: "assign", ids: [c.id], bdId: to === "none" ? null : to });
+    if (await done(r, to === "none" ? "BD removed" : `Assigned to ${who(to)}`)) setSaved((n) => n + 1);
+    setBusy(false);
+  };
   const savePhone = async (e: React.FormEvent) => {
     e.preventDefault();
     await done(await post({ action: "whatsapp", id: c.id, whatsapp: phone }), phone.trim() ? "WhatsApp number saved" : "WhatsApp number removed");
@@ -129,6 +135,11 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
             <p>{[name, c.bd_id ? `BD: ${who(c.bd_id)}` : "No BD", c.last_contact_at ? `Last contact ${day(c.last_contact_at)}` : "Not contacted yet"].filter(Boolean).join(" · ")}</p>
           </div>
           <div className="ad-bar">
+            <select className="np-input" style={{ width: "auto" }} aria-label="Assign to BD" value="" disabled={busy} onChange={(e) => e.target.value && void assign(e.target.value)}>
+              <option value="">{c.bd_id ? "Change BD" : "Assign BD"}</option>
+              {data.bds.filter((b) => b.active && b.id !== c.bd_id).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              {c.bd_id && <option value="none">Nobody</option>}
+            </select>
             <a className="ad-btn-ghost" href={`https://www.tiktok.com/@${c.handle}`} target="_blank" rel="noreferrer">Open TikTok</a>
             {c.whatsapp
               ? <a className="ad-btn-ghost" href={`https://wa.me/${c.whatsapp}`} target="_blank" rel="noreferrer">Open WhatsApp</a>

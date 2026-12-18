@@ -135,13 +135,13 @@ const CHECK_IN: Partial<Record<Tier, number>> = { S: 7, A: 14, B: 30 };
 /** The follow-up date offered when a message is logged. A monthly check-in doesn't stretch the wait for a reply. */
 export const followDays = (tier: Tier | null) => (tier === "S" ? 7 : tier === "A" ? 14 : 3);
 
-/** How each tier is handled (owner, 18 Dec 2026). */
-export const TIER_PLAY: Record<Tier, { who: string; sample: string; follow: string; watch: string }> = {
-  S: { who: "Manager", sample: "Manager approves", follow: "Weekly check-in", watch: "How many we work with, and their sales" },
-  A: { who: "BD", sample: "After they reply", follow: "Every 2 weeks", watch: "Reply rate and video rate" },
-  B: { who: "BD (main focus)", sample: "Check recent videos first", follow: "Monthly", watch: "How many move up to A" },
-  C: { who: "Batch message", sample: "Only when they ask", follow: "Only when they reply", watch: "How many make a sale" },
-  N: { who: "Same BD", sample: "Send 1 first", follow: "Help them post first", watch: "Days to the first video" },
+/** How each tier is handled (owner, 18 Dec 2026). No tier belongs to one role: every BD and the manager can work and assign any of them. */
+export const TIER_PLAY: Record<Tier, { sample: string; follow: string; watch: string }> = {
+  S: { sample: "After they reply", follow: "Weekly check-in", watch: "How many we work with, and their sales" },
+  A: { sample: "After they reply", follow: "Every 2 weeks", watch: "Reply rate and video rate" },
+  B: { sample: "Check recent videos first", follow: "Monthly", watch: "How many move up to A" },
+  C: { sample: "Only when they ask", follow: "Only when they reply", watch: "How many make a sale" },
+  N: { sample: "Send 1 first", follow: "Help them post first", watch: "Days to the first video" },
 };
 
 export type Todo = "contact" | "follow" | "checkin" | "risk";
