@@ -128,7 +128,7 @@ export function BdRanking({ data, done, post, onOpen }: Props & { onOpen: (id: s
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td><button type="button" className="aos-bdlink" onClick={() => go(`?bd=${r.id}`)}>{r.b.name} →</button>{r.b.email && <div className="v2-small">{r.b.email}</div>}</td>
+                  <td><button type="button" className="aos-bdlink" onClick={() => go(`?bd=${r.id}`)}>{r.b.name}</button>{r.b.email && <div className="v2-small">{r.b.email}</div>}</td>
                   <td className="num">{got(r.creators)}</td>
                   <td className="num">{got(r.outreach)}</td>
                   <td className="num">{got(r.posted)}</td>
