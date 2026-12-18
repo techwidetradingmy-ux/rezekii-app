@@ -30,12 +30,15 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const [key, setKey] = useState<TemplateKey | null>(null);
   const [text, setText] = useState("");
   const [limit, setLimit] = useState(50);
-  const [asked, setAsked] = useState(""); // the BD whose QR code was just asked for
   const [wa, setWa] = useState<WaState | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const bd = active.find((b) => b.id === bdId) ?? active[0];
-  const waiting = !!bd && asked === bd.id && !wa?.numbers.find((n) => n.bd_id === bd.id)?.qr;
+  // A number that isn't linked shows its QR code straight away, with no button to press.
+  const mineNow = wa?.numbers.find((n) => n.bd_id === bd?.id);
+  const needQr = !!bd && !warming && !!wa?.online && mineNow?.state !== "connected";
+  const waiting = needQr && !mineNow?.qr;
+  const qrFor = needQr ? bd.id : "";
   const others = active.filter((b) => b.id !== bd?.id);
   const peer = others.find((b) => b.id === peerId) ?? others[0];
   const chatWith = warming ? (peer ? `&peer=${peer.id}` : "") : creatorId ? `&creator=${creatorId}` : "";
@@ -56,6 +59,15 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
     const timer = setInterval(go, waiting ? 1500 : 5000);
     return () => { gone = true; clearInterval(timer); };
   }, [url, load, waiting]);
+  useEffect(() => {
+    if (!qrFor) return;
+    // Only while someone is looking: the office computer keeps a code ready for 3 minutes after each ask.
+    const ask = () => { if (document.visibilityState === "visible") void fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bdId: qrFor, action: "qr" }) }).catch(() => null); };
+    ask();
+    const timer = setInterval(ask, 60_000);
+    document.addEventListener("visibilitychange", ask);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", ask); };
+  }, [qrFor]);
 
   if (!bd) return <p className="v2-muted">No active BD yet. Add one under Manager, BD Ranking.</p>;
 
@@ -105,7 +117,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
         </>
       ) : (
         <>
-          <button type="button" className="aos-wa-go" disabled={busy || !wa?.online || asked === bd.id} onClick={async () => { if (await post({ action: "qr" })) { setAsked(bd.id); const id = bd.id; setTimeout(() => setAsked((now) => (now === id ? "" : now)), 180_000); } }}>{asked === bd.id && wa?.online ? "Getting QR code…" : "Show QR code"}</button>
+          <div className="aos-wa-qr wait">{wa && !wa.online ? "Office computer offline" : "Getting QR code…"}</div>
           {wa && !wa.online && <small>The office computer is not linked to this page yet.</small>}
         </>
       )}
