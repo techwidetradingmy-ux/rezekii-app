@@ -73,16 +73,17 @@ type Profile = { nickname?: string; follower_count?: number; gmv_range?: { forma
 type RawMarket = { tt_level: number | null; detail: Profile; market: Profile };
 
 /** One creator's products in our campaigns, and their TikTok profile when Rezekii has read it. */
-export async function tiktokDetail(creatorId: string): Promise<{ products: TtProduct[]; market: Market | null }> {
+export async function tiktokDetail(creatorId: string): Promise<{ products: (TtProduct & { track: Track | null })[]; market: Market | null }> {
   const [c] = (await (await supabaseRest(`aos_creators?id=eq.${creatorId}&select=handle`)).json()) as { handle: string }[];
   if (!c) return { products: [], market: null };
-  const [rows, found] = await Promise.all([
+  const [rows, found, seen] = await Promise.all([
     ttRows([c.handle]),
     supabaseRest(`market_creators?username=eq.${encodeURIComponent(c.handle)}&select=tt_level,detail,market&limit=5`).then((r) => r.json() as Promise<RawMarket[]>),
+    tracks(`&username=eq.${encodeURIComponent(c.handle)}`),
   ]);
   const m = found.find((x) => x.detail?.nickname) ?? found[0];
   return {
-    products: ttProducts(rows),
+    products: ttProducts(rows).map((p) => ({ ...p, track: seen.get(`${c.handle}|${p.id}`) ?? null })),
     market: m ? {
       nickname: m.detail?.nickname ?? m.market?.nickname ?? null,
       range: m.detail?.gmv_range?.formatted_range ?? m.market?.gmv_range?.formatted_range ?? null,
@@ -254,7 +255,29 @@ export async function saveTemplate(key: TemplateKey, text: string, by: string): 
 }
 
 /** One sample: a creator and a product in our campaigns, with TikTok's status and what that product has done. */
-export type Sample = { username: string; nick: string | null; product: string; shop: string | null; image: string | null; status: string; group: SampleGroup; paid: number; videos: number; lives: number; asOf: string | null };
+export type Track = { requested_on: string | null; approved_on: string | null; shipped_on: string | null; delivered_on: string | null; posted_on: string | null; seeded: boolean; courier: string | null; tracking: string | null };
+type TrackRow = Track & { username: string; product_id: string };
+const TRACK_COLS = "username,product_id,requested_on,approved_on,shipped_on,delivered_on,posted_on,seeded,courier,tracking";
+
+/** The recorded steps, keyed "username|product". Today's steps are recorded first. A failure leaves the samples usable. */
+async function tracks(filter = ""): Promise<Map<string, Track>> {
+  const out = new Map<string, Track>();
+  try {
+    await supabaseRest("rpc/aos_record_samples", send("POST", {}));
+    for (let from = 0; ; from += 1000) {
+      const page = (await (await supabaseRest(`aos_sample_track?select=${TRACK_COLS}${filter}&order=username,product_id&limit=1000&offset=${from}`)).json()) as TrackRow[];
+      for (const { username, product_id, ...t } of page) out.set(`${username}|${product_id}`, t);
+      if (page.length < 1000) break;
+    }
+  } catch (err) { console.error("[affiliate] sample track", err instanceof Error ? err.message : err); }
+  return out;
+}
+
+export async function saveTracking(username: string, productId: string, courier: string | null, tracking: string | null, by: string): Promise<void> {
+  await supabaseRest("aos_sample_track?on_conflict=username,product_id", send("POST", { username, product_id: productId, courier, tracking, updated_by: by, updated_at: new Date().toISOString() }, "resolution=merge-duplicates,return=minimal"));
+}
+
+export type Sample = { productId: string; track: Track | null; username: string; nick: string | null; product: string; shop: string | null; image: string | null; status: string; group: SampleGroup; paid: number; videos: number; lives: number; asOf: string | null };
 type RawSample = { username: string; nick_name: string | null; product_id: string; product_name: string | null; shop: string | null; image: string | null; sample_status: string; paid: number | string | null; videos: number | null; lives: number | null; as_of: string | null };
 
 /** Every sample TikTok shows in our campaigns, newest reading first. One line per creator and product. */
@@ -265,8 +288,10 @@ export async function samples(): Promise<Sample[]> {
     for (const r of page) {
       const group = sampleGroup(r.sample_status), key = `${r.username}|${r.product_id}`, had = out.get(key);
       if (had) { had.paid += Number(r.paid) || 0; had.videos += r.videos ?? 0; had.lives += r.lives ?? 0; }
-      else if (group) out.set(key, { username: r.username, nick: r.nick_name, product: r.product_name?.trim() || r.product_id, shop: r.shop, image: r.image, status: r.sample_status, group, paid: Number(r.paid) || 0, videos: r.videos ?? 0, lives: r.lives ?? 0, asOf: r.as_of });
+      else if (group) out.set(key, { productId: r.product_id, track: null, username: r.username, nick: r.nick_name, product: r.product_name?.trim() || r.product_id, shop: r.shop, image: r.image, status: r.sample_status, group, paid: Number(r.paid) || 0, videos: r.videos ?? 0, lives: r.lives ?? 0, asOf: r.as_of });
     }
-    if (page.length < 1000) return [...out.values()];
+    if (page.length < 1000) break;
   }
+  const seen = await tracks();
+  return [...out].map(([key, s]) => ({ ...s, track: seen.get(key) ?? null }));
 }

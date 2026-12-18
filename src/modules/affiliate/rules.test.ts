@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage, ttProducts, ttStats, sampleGroup, topCategory } from "./rules.ts";
+import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage, ttProducts, ttStats, sampleGroup, followUp, cleanTracking, topCategory } from "./rules.ts";
 import { instanceOf, readSync, readWarm } from "./wa-rules.ts";
 
 test("tiers follow this month's sales", () => {
@@ -115,4 +115,14 @@ test("a WhatsApp program's report keeps only what can be read", () => {
   assert.deepEqual(got.messages, [{ instance: "AI-1", contact: "60123456789", body: "hi", kind: "received", direction: "in", externalId: null, at: "2026-12-18T00:00:00.000Z" }]);
   assert.deepEqual(got.results, [{ id: 2, ok: true, externalId: null }]);
   assert.equal(instanceOf("AI 3"), "AI-3");
+});
+
+test("a delivered sample with no video is chased from day 10 and late after day 14", () => {
+  const s = (delivered_on: string, videos = 0) => ({ group: "waiting" as const, videos, lives: 0, track: { delivered_on } });
+  assert.deepEqual(followUp(s("2026-12-11"), "2026-12-20"), { days: 9, level: "ok" });
+  assert.deepEqual(followUp(s("2026-12-10"), "2026-12-20"), { days: 10, level: "soon" });
+  assert.deepEqual(followUp(s("2026-12-05"), "2026-12-20"), { days: 15, level: "late" });
+  assert.equal(followUp(s("2026-12-05", 1), "2026-12-20"), null);
+  assert.equal(cleanTracking(" jt 123-9 "), "JT123-9");
+  assert.equal(cleanTracking("<x>"), null);
 });

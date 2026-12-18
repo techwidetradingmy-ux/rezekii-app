@@ -289,6 +289,33 @@ export function sampleGroup(status: string | null | undefined): SampleGroup | nu
   return s === "overduecancelled" ? "overdue" : null;
 }
 
+/** A delivered sample should have a video within 14 days; from day 10 it is due soon (owner, 19 Dec 2026). */
+export const CONTENT_DAYS = 14, SOON_DAYS = 10;
+export type FollowUp = { days: number; level: "ok" | "soon" | "late" };
+
+/** Days since a delivered sample that still has no video or LIVE; null when there is nothing to chase. */
+export function followUp(s: { group: SampleGroup; videos: number; lives: number; track: { delivered_on: string | null } | null }, today = myDay()): FollowUp | null {
+  const from = s.track?.delivered_on;
+  if (s.group !== "waiting" || s.videos + s.lives > 0 || !from) return null;
+  const days = Math.max(0, Math.round((Date.parse(today) - Date.parse(from)) / 86_400_000));
+  return { days, level: days > CONTENT_DAYS ? "late" : days >= SOON_DAYS ? "soon" : "ok" };
+}
+
+/** Couriers and their own tracking pages. */
+export const COURIERS: Record<string, string> = {
+  "J&T Express": "https://www.jtexpress.my/tracking",
+  "Ninja Van": "https://www.ninjavan.co/en-my/tracking",
+  "Pos Laju": "https://tracking.pos.com.my/",
+  "SPX Express": "https://spx.com.my/",
+  "Flash Express": "https://www.flashexpress.my/tracking/",
+  Other: "",
+};
+/** A tracking number: letters, digits and dashes; "" clears it; null when it can't be one. */
+export const cleanTracking = (v: unknown): string | null => {
+  const t = String(v ?? "").replace(/\s/g, "").toUpperCase();
+  return /^[A-Z0-9-]{0,40}$/.test(t) ? t : null;
+};
+
 /** What TikTok's profile says a creator sells most: the level-1 category with the biggest share of their sales, else the first one listed. */
 export function topCategory(ids: unknown, shares: unknown): string | null {
   const ranked = (Array.isArray(shares) ? (shares as { category_id: string; value: string }[]) : [])

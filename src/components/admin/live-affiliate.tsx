@@ -9,7 +9,7 @@ import { CreatorDetail, MyCreators, TODO } from "@/components/admin/affiliate-cr
 import { AffiliateOverview, Ring, Tone as ToneCard } from "@/components/admin/affiliate-overview";
 import { BdRanking } from "@/components/admin/affiliate-ranking";
 import { DataAndApi } from "@/components/admin/affiliate-data";
-import { Samples } from "@/components/admin/affiliate-samples";
+import { Samples, SamplesToChase } from "@/components/admin/affiliate-samples";
 import { TierBoard } from "@/components/admin/affiliate-tiers";
 import { WhatsApp } from "@/components/admin/affiliate-whatsapp";
 import "@/components/admin/affiliate.css";
@@ -381,6 +381,7 @@ function Today({ data, onOpen }: { data: AffiliateData; onOpen: (id: string) => 
         <ToneCard tone="red" tag="No video yet" value={got(todos.filter((t) => t.todo === "risk").length)} note={`Past ${data.settings.protection_days} days`} />
         <ToneCard tone="green" tag="Video done" value={got(at("video", "sale"))} note="Video or LIVE" />
       </div>
+      <SamplesToChase creators={mine} onOpen={onOpen} />
       <div className="aos-two">
         <section className="aos-card">
           <header><b>Do Next</b><span>{due.length} waiting</span></header>

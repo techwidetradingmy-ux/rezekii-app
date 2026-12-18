@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/app/current-user";
 import { actorName, logActivity } from "@/modules/admin/admins.ts";
-import { cleanPhone, followDays, myDay, readContact, readCreator, readImport, TEMPLATE_KEYS, tierOf, type TemplateKey } from "@/modules/affiliate/rules.ts";
-import { addBd, addCreators, allocation, saveSplit, affiliateData, assignCreators, contacts, claimCreator, dailyRecords, useLastMonth, history, isActiveBd, logContact, samples, saveTemplate, stageOf, saveSettings, setBdActive, setWhatsapp, tiktokDetail, updateFigures } from "@/modules/affiliate/store.ts";
+import { cleanHandle, cleanPhone, cleanTracking, COURIERS, followDays, myDay, readContact, readCreator, readImport, TEMPLATE_KEYS, tierOf, type TemplateKey } from "@/modules/affiliate/rules.ts";
+import { addBd, addCreators, allocation, saveSplit, affiliateData, assignCreators, contacts, claimCreator, dailyRecords, useLastMonth, history, isActiveBd, logContact, samples, saveTemplate, stageOf, saveSettings, saveTracking, setBdActive, setWhatsapp, tiktokDetail, updateFigures } from "@/modules/affiliate/store.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -128,6 +128,15 @@ export async function POST(req: NextRequest) {
       if (!UUID.test(id)) return no("Which creator?");
       if (typed && !phone) return no("That doesn't look like a WhatsApp number.");
       await setWhatsapp(id, phone);
+      return NextResponse.json({ ok: true });
+    }
+    if (b.action === "track") {
+      const username = cleanHandle(b.username), productId = String(b.productId ?? ""), courier = String(b.courier ?? "");
+      const tracking = cleanTracking(b.tracking);
+      if (!username || !/^\d{1,30}$/.test(productId)) return no("Which sample?");
+      if (courier && !Object.hasOwn(COURIERS, courier)) return no("Which courier?");
+      if (tracking === null) return no("A tracking number has only letters, numbers and dashes.");
+      await saveTracking(username, productId, courier || null, tracking || null, by);
       return NextResponse.json({ ok: true });
     }
     if (b.action === "bd") {

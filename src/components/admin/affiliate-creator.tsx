@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { useDemo } from "@/components/demo";
 import { Pill, Search, type Tone } from "@/components/admin/bits";
 import { day, when } from "@/components/admin/live-lists";
-import { followDays, myDay, STAGE_NAME, STAGES, TIERS, tierOf, todoFor, type Stage, type Tier, type Todo, type TtProduct } from "@/modules/affiliate/rules.ts";
-import type { AffiliateData, Contact, Creator, Handover, Market } from "@/modules/affiliate/store.ts";
+import { followDays, myDay, sampleGroup, STAGE_NAME, STAGES, TIERS, tierOf, todoFor, type Stage, type Tier, type Todo, type TtProduct } from "@/modules/affiliate/rules.ts";
+import { DayBadge } from "@/components/admin/affiliate-samples";
+import type { AffiliateData, Contact, Creator, Handover, Market, Track } from "@/modules/affiliate/store.ts";
 
 const API = "/api/v2/admin/affiliate";
 const TIER_TONE: Record<Tier, Tone> = { S: "warn", A: "ok", B: "info", C: "mute", N: "bad" };
@@ -25,7 +26,7 @@ const keptDate = (c: Creator) => (c.next_follow_on && c.next_follow_on >= myDay(
 
 type Reply = { error?: string };
 type Act = { done: (r: Reply, message: string) => Promise<boolean>; post: (body: Record<string, unknown>) => Promise<Reply> };
-type Loaded = { history: Handover[]; contacts: Contact[]; tiktok: { products: TtProduct[]; market: Market | null } | null; daily: { day: string; paid: number }[] | null };
+type Loaded = { history: Handover[]; contacts: Contact[]; tiktok: { products: (TtProduct & { track: Track | null })[]; market: Market | null } | null; daily: { day: string; paid: number }[] | null };
 
 const Kpi = ({ label, value, note }: { label: string; value: string; note?: string }) => (
   <div className="aos-kpi"><span>{label}</span><strong>{value}</strong>{note && <small>{note}</small>}</div>
@@ -196,7 +197,11 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
                         <td className="num ad-nowrap">{rm(p.paid)}</td>
                         <td className="num">{p.videos}</td>
                         <td className="num">{p.lives}</td>
-                        <td>{p.sample ? words(p.sample) : "—"}</td>
+                        <td>
+                          {p.sample ? words(p.sample) : "—"}
+                          {p.track?.tracking && <div className="v2-small ad-nowrap">{p.track.courier} {p.track.tracking}</div>}
+                          <div><DayBadge sample={{ group: sampleGroup(p.sample) ?? "completed", videos: p.videos, lives: p.lives, track: p.track }} /></div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

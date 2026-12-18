@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useDemo } from "@/components/demo";
 import { Search } from "@/components/admin/bits";
 import { day } from "@/components/admin/live-lists";
-import { fillTemplate, SAMPLE_GROUPS, templatesOf, TIERS, tierOf, type SampleGroup } from "@/modules/affiliate/rules.ts";
+import { cleanTracking, CONTENT_DAYS, COURIERS, fillTemplate, followUp, SAMPLE_GROUPS, templatesOf, TIERS, tierOf, type SampleGroup } from "@/modules/affiliate/rules.ts";
 import type { AffiliateData, Sample } from "@/modules/affiliate/store.ts";
-import { SAMPLE_STEPS, sampleStage, statusLook } from "@/modules/tap/stages.ts";
+import { sampleStage, statusLook } from "@/modules/tap/stages.ts";
 
 const APPROVE = "https://partner.tiktokshop.com/affiliate-campaign/sample-requests?market=6&tab=to_review";
 const GROUP: Record<SampleGroup, { name: string; tone: string; help: string }> = {
@@ -33,12 +34,12 @@ export function Samples({ data, done, post, onOpen }: Act & { data: AffiliateDat
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState("");
   const [limit, setLimit] = useState(PAGE);
-  useEffect(() => {
+  const load = () =>
     fetch("/api/v2/admin/affiliate?samples=1", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("load"))))
       .then((d: { samples: Sample[] }) => setRows(d.samples))
       .catch(() => setFailed(true));
-  }, []);
+  useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!rows) return <p className="v2-muted">{failed ? "Couldn\u2019t load the samples. Refresh to try again." : "Loading\u2026"}</p>;
 
   const creator = new Map(data.creators.map((c) => [c.handle, c]));
@@ -48,7 +49,9 @@ export function Samples({ data, done, post, onOpen }: Act & { data: AffiliateDat
     (!bd || creator.get(s.username)?.bd_id === bd) &&
     (!tier || tierFor(s) === tier) &&
     (!find || `${s.username} ${s.nick ?? ""} ${s.product} ${s.shop ?? ""}`.toLowerCase().includes(find)));
-  const list = matched.filter((s) => s.group === group);
+  // Waiting for a video: the longest wait first.
+  const list = matched.filter((s) => s.group === group).sort((a, b) => (followUp(b)?.days ?? -1) - (followUp(a)?.days ?? -1));
+  const due = matched.map((s) => followUp(s)).filter((f) => f !== null);
   const key = (s: Sample) => `${s.username}|${s.product}`;
   const chosen = list.find((s) => key(s) === picked) ?? list[0];
   const change = (fn: () => void) => { fn(); setLimit(PAGE); setPicked(""); };
@@ -56,6 +59,11 @@ export function Samples({ data, done, post, onOpen }: Act & { data: AffiliateDat
   const reminder = (s: Sample) => fillTemplate(templatesOf(data.settings.templates).T4, { Nama: s.nick?.trim() || s.username, Produk: s.product });
   const copy = (s: Sample) => navigator.clipboard.writeText(reminder(s)).then(() => toast("Reminder copied")).catch(() => toast("Couldn\u2019t copy the message."));
   const add = async (s: Sample) => void done(await post({ action: "add", creator: { handle: s.username, name: s.nick ?? "" }, bdId: bd || null }), "Added to Affiliates");
+
+  const tell = (s: Sample) => fillTemplate(templatesOf(data.settings.templates).T3, { Nama: s.nick?.trim() || s.username, Produk: s.product, Kurier: s.track?.courier ?? "", Tracking: s.track?.tracking ?? "" });
+  const save = async (s: Sample, courier: string, tracking: string) => {
+    if (await done(await post({ action: "track", username: s.username, productId: s.productId, courier, tracking }), "Tracking saved")) await load();
+  };
 
   const next = (s: Sample) => {
     const c = creator.get(s.username);
@@ -78,6 +86,9 @@ export function Samples({ data, done, post, onOpen }: Act & { data: AffiliateDat
           );
         })}
       </div>
+      {group === "waiting" && (
+        <p className="aos-note"><b>{due.filter((f) => f.level === "soon").length}</b> due soon · <b>{due.filter((f) => f.level === "late").length}</b> over {CONTENT_DAYS} days</p>
+      )}
       <div className="aos-filters">
         <label className={`aos-filter${bd ? " on" : ""}`}>BD
           <select value={bd} onChange={(e) => change(() => setBd(e.target.value))}>
@@ -98,7 +109,8 @@ export function Samples({ data, done, post, onOpen }: Act & { data: AffiliateDat
           {list.slice(0, limit).map((s) => (
             <div key={key(s)} className="aos-row">
               {s.image ? <img className="aos-pic" src={s.image} alt="" loading="lazy" /> : <span className="aos-pic" />}
-              <div><b>@{s.username}</b>{tierFor(s) ? ` · Tier ${tierFor(s)}` : ""}<small>{s.product}</small></div>
+              <div><b>@{s.username}</b>{tierFor(s) ? ` · Tier ${tierFor(s)}` : ""}<small>{s.product}</small>{s.track?.tracking && <small>{s.track.courier} {s.track.tracking}</small>}</div>
+              <DayBadge sample={s} />
               <button type="button" className="ad-btn-ghost" onClick={() => setPicked(key(s))}>View</button>
               {next(s)}
             </div>
@@ -112,8 +124,10 @@ export function Samples({ data, done, post, onOpen }: Act & { data: AffiliateDat
             <p>{chosen.product}</p>
             {chosen.shop && <p className="aos-note">{chosen.shop}</p>}
             {sampleStage(chosen.status) > 0
-              ? SAMPLE_STEPS.map((step, i) => <div key={step} className={`aos-track${i < sampleStage(chosen.status) ? " done" : ""}`}>{step}</div>)
+              ? <Steps sample={chosen} />
               : <p><b>{statusLook(chosen.status)[0]}</b></p>}
+            <DayBadge sample={chosen} />
+            {sampleStage(chosen.status) >= 2 && <Parcel key={key(chosen)} sample={chosen} save={save} message={tell(chosen)} phone={creator.get(chosen.username)?.whatsapp ?? null} />}
             <dl className="ad-kv">
               <div><dt>Sales</dt><dd>{rm(chosen.paid)}</dd></div>
               <div><dt>Videos / LIVEs</dt><dd>{chosen.videos} / {chosen.lives}</dd></div>
@@ -130,5 +144,79 @@ export function Samples({ data, done, post, onOpen }: Act & { data: AffiliateDat
         )}
       </div>
     </>
+  );
+}
+
+/** "Day 11 / 14" on a delivered sample with no video; "+" when it arrived before records began. */
+export function DayBadge({ sample }: { sample: Pick<Sample, "group" | "videos" | "lives" | "track"> }) {
+  const f = followUp(sample);
+  return f && <span className={`aos-day ${f.level}`}>Day {f.days}{sample.track?.seeded ? "+" : ""} / {CONTENT_DAYS}</span>;
+}
+
+const STEPS = [["Requested", "requested_on"], ["To ship", "approved_on"], ["Shipped", "shipped_on"], ["Delivered", "delivered_on"], ["Video posted", "posted_on"]] as const;
+function Steps({ sample }: { sample: Sample }) {
+  const at = sampleStage(sample.status);
+  return STEPS.map(([name, field], i) => (
+    <div key={name} className={`aos-track${i < at || sample.track?.[field] ? " done" : ""}`}>{name}{sample.track?.[field] && <small>{sample.track.seeded ? "by " : ""}{day(sample.track[field])}</small>}</div>
+  ));
+}
+
+/** Courier and tracking number, copied by hand from TikTok Partner Center. Nothing is sent from here. */
+function Parcel({ sample, save, message, phone }: { sample: Sample; save: (s: Sample, courier: string, tracking: string) => Promise<void>; message: string; phone: string | null }) {
+  const { toast } = useDemo();
+  const [courier, setCourier] = useState(sample.track?.courier ?? "");
+  const [tracking, setTracking] = useState(sample.track?.tracking ?? "");
+  const [busy, setBusy] = useState(false);
+  const saved = sample.track?.courier && sample.track.tracking;
+  const changed = courier !== (sample.track?.courier ?? "") || cleanTracking(tracking) !== (sample.track?.tracking ?? "");
+  const page = COURIERS[sample.track?.courier ?? ""];
+  const copy = (text: string, done: string) => navigator.clipboard.writeText(text).then(() => toast(done)).catch(() => toast("Couldn\u2019t copy."));
+  return (
+    <form className="v2-stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); setBusy(true); void save(sample, courier, tracking).finally(() => setBusy(false)); }}>
+      <label className="v2-small">Courier
+        <select className="np-input" value={courier} onChange={(e) => setCourier(e.target.value)}>
+          <option value="">Choose…</option>{Object.keys(COURIERS).map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </label>
+      <label className="v2-small">Tracking number
+        <input className="np-input" value={tracking} maxLength={50} onChange={(e) => setTracking(e.target.value)} placeholder="From TikTok Partner Center" />
+      </label>
+      {changed && <button type="submit" className="ad-btn-ghost on" disabled={busy}>Save tracking</button>}
+      {saved && !changed && (
+        <div className="ad-bar">
+          {phone
+            ? <a className="ad-btn-ghost on" href={`https://wa.me/${phone}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">Send tracking on WhatsApp</a>
+            : <button type="button" className="ad-btn-ghost on" onClick={() => void copy(message, "Message copied")}>Copy tracking message</button>}
+          {page && <a className="ad-btn-ghost" href={page} target="_blank" rel="noreferrer" onClick={() => void copy(sample.track?.tracking ?? "", "Tracking number copied")}>Open courier page</a>}
+        </div>
+      )}
+    </form>
+  );
+}
+
+/** On Today: this BD's delivered samples that are due soon or late. Handled on the Samples page. */
+export function SamplesToChase({ creators, onOpen }: { creators: AffiliateData["creators"]; onOpen: (id: string) => void }) {
+  const [rows, setRows] = useState<Sample[]>([]);
+  useEffect(() => {
+    fetch("/api/v2/admin/affiliate?samples=1", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("load"))))
+      .then((d: { samples: Sample[] }) => setRows(d.samples))
+      .catch(() => setRows([]));
+  }, []);
+  const mine = new Map(creators.map((c) => [c.handle, c.id]));
+  const chase = rows.filter((s) => mine.has(s.username) && (followUp(s)?.level ?? "ok") !== "ok").sort((a, b) => followUp(b)!.days - followUp(a)!.days);
+  if (!chase.length) return null;
+  return (
+    <section className="aos-card">
+      <header><b>Samples To Chase</b><span>{chase.length} with no video</span></header>
+      {chase.slice(0, 10).map((s) => (
+        <div key={`${s.username}|${s.productId}`} className="aos-row">
+          <DayBadge sample={s} />
+          <div><b>@{s.username}</b><small>{s.product}</small></div>
+          <button type="button" className="ad-btn-ghost" onClick={() => onOpen(mine.get(s.username)!)}>Open</button>
+        </div>
+      ))}
+      <Link className="ad-btn-ghost" href="/admin/affiliate/samples">Open Samples</Link>
+    </section>
   );
 }
