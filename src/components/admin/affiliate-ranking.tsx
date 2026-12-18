@@ -1,13 +1,17 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { Pill } from "@/components/admin/bits";
+import { Allocation } from "@/components/admin/affiliate-allocation";
 import { funnelOf, myDay, tierOf, TIERS } from "@/modules/affiliate/rules.ts";
 import type { AffiliateData } from "@/modules/affiliate/store.ts";
 
 type Reply = { error?: string };
 type Props = { data: AffiliateData; done: (r: Reply, message: string) => Promise<boolean>; post: (body: Record<string, unknown>) => Promise<Reply> };
+/** A BD's list, or the assign screen, opens on this same page and is kept in the address. */
+const go = (query: string) => { window.history.pushState(null, "", `${window.location.pathname}${query}`); window.scrollTo({ top: 0 }); };
 const got = (v: number) => (v ? v.toLocaleString("en-MY") : "—");
 const short = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 1e4 ? `${(v / 1e3).toFixed(1)}K` : Math.round(v).toLocaleString("en-MY"));
 const COLOURS = ["#00a862", "#2563eb", "#7c3aed", "#d97706", "#0891b2", "#db2777"];
@@ -41,7 +45,9 @@ function Podium({ title, note, list, money }: { title: string; note: string; lis
 }
 
 /** The BD ranking: podiums for sales and videos, sample to sale and tier mix, then adding and pausing a BD. */
-export function BdRanking({ data, done, post }: Props) {
+export function BdRanking({ data, done, post, onOpen }: Props & { onOpen: (id: string) => void }) {
+  const query = useSearchParams();
+  const bdId = query.get("bd"), assigning = query.has("assign");
   const [period, setPeriod] = useState<"month" | "all">("all");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -72,11 +78,13 @@ export function BdRanking({ data, done, post }: Props) {
     if (await done(await post({ action: "bd", name, email }), "BD added")) { setName(""); setEmail(""); }
   };
   const when = period === "all" ? "All time" : "This month";
+  if (bdId || assigning) return <Allocation key={bdId ?? "assign"} data={data} done={done} post={post} bdId={bdId} onBack={() => go("")} onAssign={() => go("?assign=1")} onOpen={onOpen} />;
   return (
     <div className="v2-stack" style={{ gap: 14 }}>
       <div className="ad-bar">
         <button type="button" className={`ad-btn-ghost${period === "month" ? " on" : ""}`} aria-pressed={period === "month"} onClick={() => setPeriod("month")}>This Month</button>
         <button type="button" className={`ad-btn-ghost${period === "all" ? " on" : ""}`} aria-pressed={period === "all"} onClick={() => setPeriod("all")}>All Time</button>
+        <button type="button" className="ad-btn-ghost on" onClick={() => go("?assign=1")}>Assign Creators</button>
         <span className="aos-note">{period === "month" && since ? `Recorded since ${since}` : "Sales and videos in our TikTok campaigns"}</span>
       </div>
       {!ranked.length ? <p className="v2-muted">{rows.length ? "No BD has creators yet, so there is nothing to rank." : "No BDs yet. Add your first one below."}</p> : (
@@ -113,14 +121,14 @@ export function BdRanking({ data, done, post }: Props) {
         </>
       )}
       <section className="aos-card v2-stack" style={{ gap: 12 }}>
-        <header><b>BD Team</b><span>Add or pause a BD</span></header>
+        <header><b>BD Team</b><span>Tap a name to see their creators</span></header>
         <div className="v2-tablewrap">
           <table className="v2-table ad-table">
             <thead><tr><th>BD</th><th className="num">Creators</th><th className="num">Contacted this month</th><th className="num">Posted</th><th>Status</th><th /></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td><b>{r.b.name}</b>{r.b.email && <div className="v2-small">{r.b.email}</div>}</td>
+                  <td><button type="button" className="aos-bdlink" onClick={() => go(`?bd=${r.id}`)}>{r.b.name} →</button>{r.b.email && <div className="v2-small">{r.b.email}</div>}</td>
                   <td className="num">{got(r.creators)}</td>
                   <td className="num">{got(r.outreach)}</td>
                   <td className="num">{got(r.posted)}</td>

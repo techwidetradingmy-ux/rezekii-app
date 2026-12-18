@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/app/current-user";
 import { actorName, logActivity } from "@/modules/admin/admins.ts";
 import { cleanPhone, followDays, myDay, readContact, readCreator, readImport, TEMPLATE_KEYS, tierOf, type TemplateKey } from "@/modules/affiliate/rules.ts";
-import { addBd, addCreators, affiliateData, assignCreators, contacts, claimCreator, dailyRecords, useLastMonth, history, isActiveBd, logContact, samples, saveTemplate, stageOf, saveSettings, setBdActive, setWhatsapp, tiktokDetail, updateFigures } from "@/modules/affiliate/store.ts";
+import { addBd, addCreators, allocation, saveSplit, affiliateData, assignCreators, contacts, claimCreator, dailyRecords, useLastMonth, history, isActiveBd, logContact, samples, saveTemplate, stageOf, saveSettings, setBdActive, setWhatsapp, tiktokDetail, updateFigures } from "@/modules/affiliate/store.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +25,7 @@ export async function GET(req: NextRequest) {
   if (!(await admin(req))) return no("Admins only.", 403);
   const id = req.nextUrl.searchParams.get("creator");
   try {
+    if (req.nextUrl.searchParams.has("allocation")) return NextResponse.json(await allocation());
     if (req.nextUrl.searchParams.has("samples")) return NextResponse.json({ samples: await samples() });
     if (id) {
       if (!UUID.test(id)) return no("Which creator?");
@@ -72,6 +73,15 @@ export async function POST(req: NextRequest) {
       if (!ids.length) return no("Pick at least one creator.");
       const moved = await assignCreators(ids, bdId, by);
       if (moved) await logActivity(by, "Creators", `Affiliate OS: ${bdId ? "assigned" : "unassigned"} ${moved} creators`);
+      return NextResponse.json({ ok: true, moved });
+    }
+    if (b.action === "split") {
+      const owners = (Array.isArray(b.owners) ? b.owners.slice(0, 2000) : []) as { handle?: unknown; bdId?: unknown }[];
+      const list = owners.flatMap((o) => (typeof o.handle === "string" && typeof o.bdId === "string" && UUID.test(o.bdId) ? [{ handle: o.handle, bdId: o.bdId }] : []));
+      if (!list.length) return no("Nothing to save.");
+      for (const id of new Set(list.map((o) => o.bdId))) if (!(await isActiveBd(id))) return no("That BD is paused or no longer there.", 409);
+      const moved = await saveSplit(list, by);
+      if (moved) await logActivity(by, "Creators", `Affiliate OS: assigned ${moved} campaign creators to BDs`);
       return NextResponse.json({ ok: true, moved });
     }
     if (b.action === "send") {

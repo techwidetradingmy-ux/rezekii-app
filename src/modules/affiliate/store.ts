@@ -159,6 +159,30 @@ export async function updateFigures(list: NewCreator[]): Promise<void> {
   }
 }
 
+export type Candidate = { handle: string; name: string | null; shop: string | null; paid: number };
+export type Allocation = { total: number; pool: number; notStarted: number; withLevel: number; top: Candidate[] };
+
+export async function allocation(): Promise<Allocation> {
+  return (await supabaseRest("rpc/aos_allocation", send("POST", {}))).json();
+}
+
+/** Saves a split: campaign creators not yet in the database are added, and only ones nobody has are given to the BD. */
+export async function saveSplit(owners: { handle: string; bdId: string }[], by: string): Promise<number> {
+  const top = new Map((await allocation()).top.map((c) => [c.handle, c]));
+  let moved = 0;
+  for (const bdId of new Set(owners.map((o) => o.bdId))) {
+    const mine = owners.filter((o) => o.bdId === bdId).flatMap((o) => top.get(o.handle) ?? []);
+    if (!mine.length) continue;
+    moved += await addCreators(mine.map((c) => ({ handle: c.handle, name: c.name, category: null, followers: null, level: null, month_gmv: null, region: null, whatsapp: null, joined_on: null, note: null })), bdId, by);
+    for (let i = 0; i < mine.length; i += 100) {
+      const names = mine.slice(i, i + 100).map((c) => `"${c.handle}"`).join(",");
+      const res = await supabaseRest(`aos_creators?handle=in.(${encodeURIComponent(names)})&bd_id=is.null&select=id`, send("PATCH", { bd_id: bdId, bd_since: new Date().toISOString(), bd_changed_by: by }));
+      moved += ((await res.json()) as unknown[]).length;
+    }
+  }
+  return moved;
+}
+
 /** A paused or unknown BD can't be given creators. */
 export async function isActiveBd(id: string): Promise<boolean> {
   return ((await (await supabaseRest(`aos_bds?id=eq.${id}&active=is.true&select=id`)).json()) as unknown[]).length > 0;

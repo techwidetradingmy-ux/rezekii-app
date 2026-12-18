@@ -109,6 +109,15 @@ export function readImport(input: string): { creators: NewCreator[]; problems: s
   return { creators, problems };
 }
 
+/** Tier by all-time sales through our campaigns, for the allocation screen. */
+export const salesTier = (paid: number): Tier => (paid >= 100_000 ? "S" : paid >= 10_000 ? "A" : paid >= 1_000 ? "B" : "C");
+
+/** Biggest sellers first, handed out 1,2,3 then 3,2,1, so every BD gets a fair share of the top names. */
+export function splitEvenly<T>(sorted: T[], bds: string[]): Map<T, string> {
+  const n = bds.length;
+  return new Map(n ? sorted.map((c, i) => [c, bds[Math.floor(i / n) % 2 ? n - 1 - (i % n) : i % n]] as const) : []);
+}
+
 export const STAGES = ["new", "contacted", "replied", "sample", "showcase", "video", "sale"] as const;
 export type Stage = (typeof STAGES)[number];
 export const STAGE_NAME: Record<Stage, string> = {

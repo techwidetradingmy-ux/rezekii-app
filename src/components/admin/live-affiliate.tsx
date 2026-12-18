@@ -8,6 +8,7 @@ import { Sheet } from "@/components/ui";
 import { CreatorDetail, MyCreators, TODO } from "@/components/admin/affiliate-creator";
 import { AffiliateOverview, Ring, Tone as ToneCard } from "@/components/admin/affiliate-overview";
 import { BdRanking } from "@/components/admin/affiliate-ranking";
+import { DataAndApi } from "@/components/admin/affiliate-data";
 import { Samples } from "@/components/admin/affiliate-samples";
 import { TierBoard } from "@/components/admin/affiliate-tiers";
 import "@/components/admin/affiliate.css";
@@ -73,8 +74,13 @@ export function LiveAffiliate() {
   // A creator opened from a list shows in place of it; the list stays as it was underneath.
   // It is kept in the address, so the menu tab and the browser's back button both return to the list.
   const openId = useSearchParams().get("creator");
-  const show = (id: string) => { window.history.pushState(null, "", `${path}?creator=${id}`); window.scrollTo({ top: 0 }); };
-  const close = () => window.history.pushState(null, "", path);
+  const go = (name: string, value: string | null) => {
+    const q = new URLSearchParams(window.location.search);
+    if (value === null) q.delete(name); else q.set(name, value);
+    window.history.pushState(null, "", q.size ? `${path}?${q}` : path);
+  };
+  const show = (id: string) => { go("creator", id); window.scrollTo({ top: 0 }); };
+  const close = () => go("creator", null);
   const open = data?.creators.find((c) => c.id === openId);
   // Clicking the Affiliates tab while on the list starts it again with no filters. From a creator it only goes back.
   const [fresh, setFresh] = useState(0);
@@ -100,14 +106,14 @@ export function LiveAffiliate() {
         {!data ? <p className="v2-muted">{err ?? "Loading…"}</p> : (
           <div className="aos-in" hidden={!!open}>
             {page === "Overview" && <AffiliateOverview data={data} />}
-            {page === "BD Ranking" && <BdRanking data={data} done={done} post={post} />}
+            {page === "BD Ranking" && <BdRanking data={data} done={done} post={post} onOpen={show} />}
             {page === "Affiliates" && <Creators key={fresh} data={data} done={done} onOpen={show} />}
             {page === "Today" && <Today data={data} onOpen={show} />}
             {page === "My Creators" && <MyCreators data={data} onOpen={show} />}
             {page === "Samples" && <Samples data={data} done={done} post={post} onOpen={show} />}
             {page === "Pool & Links" && <Pool data={data} done={done} post={post} />}
             {page === "Templates" && <TemplatesPage data={data} done={done} post={post} />}
-            {page === "How It Works" && <Guide data={data} />}
+            {page === "How It Works" && <><Guide data={data} /><DataAndApi /></>}
             {page === "Settings" && <Rules data={data} done={done} />}
           </div>
         )}
