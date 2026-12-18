@@ -26,6 +26,7 @@ export function cleanHandle(value: unknown): string | null {
 export function cleanPhone(value: unknown): string | null {
   let d = String(value ?? "").replace(/\D/g, "");
   if (d.startsWith("0")) d = `6${d}`;
+  else if (/^1\d{8,9}$/.test(d)) d = `60${d}`; // Kalodata drops the leading 0 of Malaysian mobiles
   return d.length >= 9 && d.length <= 15 ? d : null;
 }
 
