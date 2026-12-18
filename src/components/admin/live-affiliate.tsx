@@ -15,7 +15,7 @@ import "@/components/admin/affiliate.css";
 import { Guide, Pool, TemplatesPage } from "@/components/admin/affiliate-bd";
 import { Pill, Search, type Tone } from "@/components/admin/bits";
 import { day, when } from "@/components/admin/live-lists";
-import { IMPORT_COLUMNS, myDay, readImport, STAGE_NAME, TIER_PLAY, TIERS, tierOf, todoFor, type Tier, type Todo } from "@/modules/affiliate/rules.ts";
+import { IMPORT_COLUMNS, myDay, readImport, STAGE_NAME, TIERS, tierOf, todoFor, type Tier, type Todo } from "@/modules/affiliate/rules.ts";
 import { kalodataCsv, readSheet } from "@/modules/affiliate/xlsx.ts";
 import type { AffiliateData, Creator } from "@/modules/affiliate/store.ts";
 
@@ -413,12 +413,6 @@ function Rules({ data, done }: { data: AffiliateData; done: Done }) {
         <button type="submit" className="ad-btn-ghost on">Save</button>
       </form>
       <p className="v2-small">Tiers by sales this month: S RM 100K and up, A RM 10K to 100K, B RM 1K to 10K, C under RM 1K. N: first 45 days with us. Every BD and the Manager can work and assign any tier.</p>
-      <div className="v2-tablewrap">
-        <table className="v2-table ad-table">
-          <thead><tr><th>Tier</th><th>Sample</th><th>Follow-up</th></tr></thead>
-          <tbody>{TIERS.map((t) => <tr key={t}><td><b>{t}</b></td><td>{TIER_PLAY[t].sample}</td><td>{TIER_PLAY[t].follow}</td></tr>)}</tbody>
-        </table>
-      </div>
     </section>
   );
 }
