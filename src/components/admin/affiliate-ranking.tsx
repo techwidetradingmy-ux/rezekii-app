@@ -63,7 +63,9 @@ export function BdRanking({ data, done, post }: Props) {
       tiers: TIERS.map((t) => mine.filter((c) => tierOf(c.month_gmv, c.joined_on) === t).length),
     };
   });
-  const most = Math.max(1, ...rows.flatMap((r) => r.funnel));
+  // Only a BD who has creators is ranked.
+  const ranked = rows.filter((r) => r.creators > 0);
+  const most = Math.max(1, ...ranked.flatMap((r) => r.funnel));
   const since = data.creators.map((c) => c.month?.since).filter((d): d is string => !!d).sort()[0];
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,17 +79,17 @@ export function BdRanking({ data, done, post }: Props) {
         <button type="button" className={`ad-btn-ghost${period === "all" ? " on" : ""}`} aria-pressed={period === "all"} onClick={() => setPeriod("all")}>All Time</button>
         <span className="aos-note">{period === "month" && since ? `Recorded since ${since}` : "Sales and videos in our TikTok campaigns"}</span>
       </div>
-      {!rows.length ? <p className="v2-muted">No BDs yet. Add your first one below.</p> : (
+      {!ranked.length ? <p className="v2-muted">{rows.length ? "No BD has creators yet, so there is nothing to rank." : "No BDs yet. Add your first one below."}</p> : (
         <>
           <div className="aos-two">
-            <Podium title="Sales Via Us" note={when} money list={rows.map((r) => ({ id: r.id, name: r.name, colour: r.colour, value: r.sales }))} />
-            <Podium title="Videos" note={when} list={rows.map((r) => ({ id: r.id, name: r.name, colour: r.colour, value: r.videos }))} />
+            <Podium title="Sales Via Us" note={when} money list={ranked.map((r) => ({ id: r.id, name: r.name, colour: r.colour, value: r.sales }))} />
+            <Podium title="Videos" note={when} list={ranked.map((r) => ({ id: r.id, name: r.name, colour: r.colour, value: r.videos }))} />
           </div>
           <div className="aos-two">
             <section className="aos-card">
               <header><b>Sample To Sale, By BD</b><span>Got sample · Posted · Made sales</span></header>
               <div className="aos-groups">
-                {rows.map((r) => (
+                {ranked.map((r) => (
                   <div key={r.id}>
                     <div className="aos-bars">{r.funnel.map((n, i) => <span key={i} title={["Got sample", "Posted", "Made sales"][i]}><b>{n}</b><i className={`s${i}`} style={{ height: `${(n / most) * 100}px` }} /></span>)}</div>
                     <span className="aos-who" style={{ ["--c" as string]: r.colour }}><i />{r.name}</span>
@@ -97,7 +99,7 @@ export function BdRanking({ data, done, post }: Props) {
             </section>
             <section className="aos-card">
               <header><b>Tier Mix, By BD</b><span>By monthly sales</span></header>
-              {rows.map((r) => (
+              {ranked.map((r) => (
                 <div key={r.id} className="aos-mix">
                   <span className="aos-who" style={{ ["--c" as string]: r.colour }}><i />{r.name}</span>
                   <div>
