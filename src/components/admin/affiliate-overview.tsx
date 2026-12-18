@@ -1,7 +1,7 @@
 "use client";
 
 import { Icon } from "@/components/icons";
-import { overviewOf, TIERS, type Tier } from "@/modules/affiliate/rules.ts";
+import { funnelOf, overviewOf, TIER_PLAY, TIERS, tierOf, type Tier } from "@/modules/affiliate/rules.ts";
 import type { AffiliateData } from "@/modules/affiliate/store.ts";
 
 export const TIER_NAME: Record<Tier, [string, string]> = {
@@ -82,19 +82,35 @@ export function AffiliateOverview({ data }: { data: AffiliateData }) {
               {lead?.posted ? <b>{n(lead.posted)}</b> : null}
             </div>
           </section>
-          <section className="aos-card">
-            <header><b>Tier Mix</b><span>{n(o.ranked)} ranked</span></header>
-            {TIERS.map((t) => (
-              <div key={t} className="aos-row">
-                <span className="aos-av">{t}</span>
-                <div><b>{t} · {TIER_NAME[t][0]}</b><small>{TIER_NAME[t][1]}</small></div>
-                <b>{got(o.tiers[t])}</b>
-              </div>
-            ))}
-            {o.affiliates > o.ranked && <p className="aos-note">{n(o.affiliates - o.ranked)} have no monthly sales figure yet, so no tier.</p>}
-          </section>
         </div>
       </div>
+      <section className="aos-card">
+        <header><b>By Tier</b><span>{n(o.ranked)} ranked</span></header>
+        <div className="v2-tablewrap">
+          <table className="v2-table ad-table">
+            <thead><tr><th>Tier</th><th className="num">Creators</th><th className="num">Contacted</th><th className="num">Replied</th><th className="num">Posted</th><th className="num">Sales via us, this month</th><th>What to watch</th></tr></thead>
+            <tbody>
+              {TIERS.map((t) => {
+                const mine = data.creators.filter((c) => tierOf(c.month_gmv, c.joined_on) === t);
+                const step = funnelOf(mine);
+                const paid = Math.round(mine.reduce((sum, c) => sum + (c.month?.paid ?? 0), 0));
+                return (
+                  <tr key={t}>
+                    <td><b>{t} · {TIER_NAME[t][0]}</b><div className="v2-small">{TIER_NAME[t][1]}</div></td>
+                    <td className="num">{got(mine.length)}</td>
+                    <td className="num">{got(step.outreached)}</td>
+                    <td className="num">{got(step.replied)}</td>
+                    <td className="num">{got(step.posted)}</td>
+                    <td className="num">{paid ? `RM ${n(paid)}` : "—"}</td>
+                    <td>{TIER_PLAY[t].watch}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {o.affiliates > o.ranked && <p className="aos-note">{n(o.affiliates - o.ranked)} have no monthly sales figure yet, so no tier.</p>}
+      </section>
       <section className="aos-card">
         <header><b>Targets This Month</b><span>Targets not set yet</span></header>
         <div className="aos-targets">

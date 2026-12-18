@@ -51,11 +51,11 @@ export async function readSheet(buf: ArrayBuffer): Promise<Record<string, string
 }
 
 /** Kalodata's columns as the import's CSV. Revenue is the last 30 days, so it is this month's sales. */
-export function kalodataCsv(rows: Record<string, string>[]): string {
+export function kalodataCsv(rows: Record<string, string>[], whatsappOnly = false): string {
   if (!rows.length || !("Handle" in rows[0]) || !("Revenue(RM)" in rows[0])) throw new Error("This is not a Kalodata creator export.");
   const num = (s: string | undefined) => (s && Number.isFinite(Number(s)) ? String(Math.round(Number(s) * 100) / 100) : "");
   const cell = (s: string) => (/[",\n\r\t]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-  const out = rows.map((r) => [
+  const out = rows.filter((r) => !whatsappOnly || cleanPhone(r.whatsapp)).map((r) => [
     r.Handle, r.Nickname ?? "", num(r.Followers), num(r["Revenue(RM)"]), cleanPhone(r.whatsapp) ?? "",
     r["Date Range"] ? `Kalodata ${r["Date Range"]}` : "Kalodata",
   ].map(cell).join(","));

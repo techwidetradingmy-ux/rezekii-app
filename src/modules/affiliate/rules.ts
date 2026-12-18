@@ -118,9 +118,19 @@ export type Channel = (typeof CHANNELS)[number];
 /** Today's date in Malaysia as YYYY-MM-DD, `add` days from now. */
 export const myDay = (now = new Date(), add = 0) => new Date(now.getTime() + (8 * 3_600_000) + add * 86_400_000).toISOString().slice(0, 10);
 
-/** Days between check-ins by tier: S weekly, A every 2 weeks; the others are the BD's choice. */
-const CHECK_IN: Partial<Record<Tier, number>> = { S: 7, A: 14 };
-export const followDays = (tier: Tier | null) => (tier && CHECK_IN[tier]) || 3;
+/** Days between check-ins by tier (owner, 18 Dec 2026): S weekly, A every 2 weeks, B monthly. C is followed when they reply, N until the first post. */
+const CHECK_IN: Partial<Record<Tier, number>> = { S: 7, A: 14, B: 30 };
+/** The follow-up date offered when a message is logged. A monthly check-in doesn't stretch the wait for a reply. */
+export const followDays = (tier: Tier | null) => (tier === "S" ? 7 : tier === "A" ? 14 : 3);
+
+/** How each tier is handled (owner, 18 Dec 2026). */
+export const TIER_PLAY: Record<Tier, { who: string; sample: string; follow: string; watch: string }> = {
+  S: { who: "Manager", sample: "Manager approves", follow: "Weekly check-in", watch: "How many we work with, and their sales" },
+  A: { who: "BD", sample: "After they reply", follow: "Every 2 weeks", watch: "Reply rate and video rate" },
+  B: { who: "BD (main focus)", sample: "Check recent videos first", follow: "Monthly", watch: "How many move up to A" },
+  C: { who: "Batch message", sample: "Only when they ask", follow: "Only when they reply", watch: "How many make a sale" },
+  N: { who: "Same BD", sample: "Send 1 first", follow: "Help them post first", watch: "Days to the first video" },
+};
 
 export type Todo = "contact" | "follow" | "checkin" | "risk";
 type Tracked = { stage: Stage; last_contact_at: string | null; next_follow_on: string | null; bd_since: string | null; month_gmv: number | null; joined_on: string | null };

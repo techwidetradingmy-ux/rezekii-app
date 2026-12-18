@@ -104,7 +104,7 @@ export function Pool({ data, done, post }: Props) {
       </section>
       <section className="aos-card aos-send">
         <header><b>Send A Product Link</b><span>{to ? `To @${to.handle}` : "Pick a creator"}</span></header>
-        {!bd ? <p className="v2-muted">No active BD yet. Add one under Manager, BD Team.</p> : (
+        {!bd ? <p className="v2-muted">No active BD yet. Add one under Manager, BD Ranking.</p> : (
           <div className="v2-stack" style={{ gap: 10 }}>
             <BdSelect data={data} value={bd.id} onChange={setBdId} />
             <label className="v2-small">Product name<input className="np-input" maxLength={150} value={product} onChange={(e) => setProduct(e.target.value)} /></label>

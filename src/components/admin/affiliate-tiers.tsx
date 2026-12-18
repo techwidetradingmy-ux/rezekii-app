@@ -1,12 +1,12 @@
-import { TIERS, tierOf, type Tier } from "@/modules/affiliate/rules.ts";
+import { TIER_PLAY, TIERS, tierOf, type Tier } from "@/modules/affiliate/rules.ts";
 import type { Creator } from "@/modules/affiliate/store.ts";
 
-const INFO: Record<Tier, { name: string; range: string; follow: string; slice: string; shield: [string, string, string] }> = {
-  S: { name: "Grand", range: "RM 100K and up", follow: "Weekly check-in", slice: "#1c150a", shield: ["#1b1508", "#d4ad48", "#f6d77a"] },
-  A: { name: "Top", range: "RM 10K to 100K", follow: "Every 2 weeks", slice: "#00a862", shield: ["#10a567", "#2fd08b", "#fff"] },
-  B: { name: "Growing", range: "RM 1K to 10K", follow: "BD's choice", slice: "#2563eb", shield: ["#2a5fe0", "#8fb0ff", "#fff"] },
-  C: { name: "Starter", range: "Under RM 1K", follow: "Batch WhatsApp", slice: "#b9c4c0", shield: ["#e6eae9", "#c3ccc9", "#4a5568"] },
-  N: { name: "New", range: "First 45 days with us", follow: "Help them post first", slice: "#e3a330", shield: ["#fff4da", "#d99413", "#8a5a00"] },
+const INFO: Record<Tier, { name: string; range: string; slice: string; shield: [string, string, string] }> = {
+  S: { name: "Grand", range: "RM 100K and up", slice: "#1c150a", shield: ["#1b1508", "#d4ad48", "#f6d77a"] },
+  A: { name: "Top", range: "RM 10K to 100K", slice: "#00a862", shield: ["#10a567", "#2fd08b", "#fff"] },
+  B: { name: "Growing", range: "RM 1K to 10K", slice: "#2563eb", shield: ["#2a5fe0", "#8fb0ff", "#fff"] },
+  C: { name: "Starter", range: "Under RM 1K", slice: "#b9c4c0", shield: ["#e6eae9", "#c3ccc9", "#4a5568"] },
+  N: { name: "New", range: "First 45 days with us", slice: "#e3a330", shield: ["#fff4da", "#d99413", "#8a5a00"] },
 };
 
 function Shield({ tier }: { tier: Tier }) {
@@ -49,7 +49,7 @@ export function TierBoard({ creators, picked, onPick }: { creators: Creator[]; p
             <b>{t} · {INFO[t].name}</b>
             <strong>{count[t] ? count[t].toLocaleString("en-MY") : "—"}</strong>
             <small>{INFO[t].range}</small>
-            <em>{INFO[t].follow}</em>
+            <em>{TIER_PLAY[t].follow}</em>
           </button>
         ))}
       </div>

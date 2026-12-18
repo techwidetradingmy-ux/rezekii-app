@@ -7,13 +7,14 @@ import { useDemo } from "@/components/demo";
 import { Sheet } from "@/components/ui";
 import { CreatorDetail, MyCreators, TODO } from "@/components/admin/affiliate-creator";
 import { AffiliateOverview, Ring, Tone as ToneCard } from "@/components/admin/affiliate-overview";
+import { BdRanking } from "@/components/admin/affiliate-ranking";
 import { Samples } from "@/components/admin/affiliate-samples";
 import { TierBoard } from "@/components/admin/affiliate-tiers";
 import "@/components/admin/affiliate.css";
 import { Guide, Pool, TemplatesPage } from "@/components/admin/affiliate-bd";
 import { Pill, Search, type Tone } from "@/components/admin/bits";
 import { day, when } from "@/components/admin/live-lists";
-import { IMPORT_COLUMNS, myDay, STAGE_NAME, TIERS, tierOf, todoFor, type Tier, type Todo } from "@/modules/affiliate/rules.ts";
+import { IMPORT_COLUMNS, myDay, readImport, STAGE_NAME, TIER_PLAY, TIERS, tierOf, todoFor, type Tier, type Todo } from "@/modules/affiliate/rules.ts";
 import { kalodataCsv, readSheet } from "@/modules/affiliate/xlsx.ts";
 import type { AffiliateData, Creator } from "@/modules/affiliate/store.ts";
 
@@ -33,15 +34,14 @@ async function post(body: Record<string, unknown>): Promise<Reply> {
 }
 type Done = (r: Reply, message: string) => Promise<boolean>;
 
-const SLUG = { "": "Overview", ranking: "BD Ranking", list: "Affiliates", team: "BD Team", settings: "Settings", today: "Today", mine: "My Creators", samples: "Samples", pool: "Pool & Links", templates: "Templates", guide: "How It Works" } as const;
+const SLUG = { "": "Overview", ranking: "BD Ranking", list: "Affiliates", team: "BD Ranking", settings: "Settings", today: "Today", mine: "My Creators", samples: "Samples", pool: "Pool & Links", templates: "Templates", guide: "How It Works" } as const;
 type Page = (typeof SLUG)[keyof typeof SLUG];
 const BD_PAGES: Page[] = ["Today", "My Creators", "Samples", "Pool & Links", "Templates", "How It Works"];
 /** Heading in two halves (the second is green), then one plain line. */
 const HEAD: Record<Page, [string, string, string]> = {
   Overview: ["How The Whole Team", "Is Doing", "See every BD, every creator and where they get stuck."],
-  "BD Ranking": ["Who Is", "Ahead", "Ranked by sales and by videos."],
+  "BD Ranking": ["Who Is", "Ahead", "Ranked by sales and by videos. Add or pause a BD here."],
   Affiliates: ["Every Creator,", "One List", "Filter, check and assign."],
-  "BD Team": ["Who Looks After", "Our Creators", "Add a BD, or pause one."],
   "My Creators": ["My", "Creators", "Everyone this BD looks after. Open one to see everything about them."],
   "Pool & Links": ["Pick A Creator,", "Send A Link.", "Creators with no BD yet. Send one a product link."],
   Templates: ["Ready Messages.", "One Tap To Copy.", "T1 to T5 for every step."],
@@ -50,7 +50,6 @@ const HEAD: Record<Page, [string, string, string]> = {
   Today: ["What To Do", "Today.", "One BD's day. BD sign-in comes later, so pick the BD here."],
   "How It Works": ["From Stranger To", "Selling Creator.", "6 steps from first message to first sale."],
 };
-const Soon = ({ children }: { children: React.ReactNode }) => <section className="aos-card"><b>Not built yet</b><p className="aos-note">{children}</p></section>;
 
 export function LiveAffiliate() {
   const { toast } = useDemo();
@@ -89,12 +88,11 @@ export function LiveAffiliate() {
         {!data ? <p className="v2-muted">{err ?? "Loading…"}</p> : (
           <div className="aos-in" hidden={!!open}>
             {page === "Overview" && <AffiliateOverview data={data} />}
-            {page === "BD Ranking" && <Soon>Sales and video ranking between BDs comes after TikTok sample and sales data is connected.</Soon>}
+            {page === "BD Ranking" && <BdRanking data={data} done={done} post={post} />}
             {page === "Affiliates" && <Creators data={data} done={done} onOpen={show} />}
             {page === "Today" && <Today data={data} onOpen={show} />}
             {page === "My Creators" && <MyCreators data={data} onOpen={show} />}
             {page === "Samples" && <Samples data={data} done={done} post={post} onOpen={show} />}
-            {page === "BD Team" && <Team data={data} done={done} />}
             {page === "Pool & Links" && <Pool data={data} done={done} post={post} />}
             {page === "Templates" && <TemplatesPage data={data} done={done} post={post} />}
             {page === "How It Works" && <Guide data={data} />}
@@ -130,6 +128,7 @@ function Creators({ data, done, onOpen }: { data: AffiliateData; done: Done; onO
   const [posted, setPosted] = useState("");
   const [range, setRange] = useState("");
   const [region, setRegion] = useState("");
+  const [contact, setContact] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [limit, setLimit] = useState(PAGE);
   const [sheet, setSheet] = useState<"add" | "import" | null>(null);
@@ -142,6 +141,7 @@ function Creators({ data, done, onOpen }: { data: AffiliateData; done: Done; onO
     (!bd || (bd === "none" ? !c.bd_id : c.bd_id === bd)) &&
     (!category || c.category === category) &&
     (!region || c.region === region) &&
+    (!contact || Boolean(c.whatsapp) === (contact === "whatsapp")) &&
     (!level || String(c.level) === level) &&
     (!posted || (c.stage === "video" || c.stage === "sale") === (posted === "yes")) &&
     (!range || inRange(c.month_gmv, range)));
@@ -168,6 +168,7 @@ function Creators({ data, done, onOpen }: { data: AffiliateData; done: Done; onO
       <div className="aos-filters">
         {filter("BD", bd, setBd, [["none", `No BD (${unassigned})`], ...data.bds.map((b): [string, string] => [b.id, b.name])])}
         {filter("Tier", tier, setTier, TIERS.map((t) => [t, t]))}
+        {filter("Contact", contact, setContact, [["whatsapp", "Has WhatsApp"], ["tiktok", "TikTok only"]])}
         {filter("Category", category, setCategory, listed("category").map((c) => [c, c]))}
         {filter("Level", level, setLevel, [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [String(n), `Lv ${n}`]))}
         {filter("Video Or LIVE", posted, setPosted, [["yes", "Posted"], ["no", "Not yet"]])}
@@ -277,13 +278,17 @@ function ImportSheet({ data, done, onClose }: { data: AffiliateData; done: Done;
   const [result, setResult] = useState<Reply | null>(null);
   const [kalodata, setKalodata] = useState(false);
   const [problem, setProblem] = useState("");
+  const [waOnly, setWaOnly] = useState(false);
+  const [sheetRows, setSheetRows] = useState<Record<string, string>[] | null>(null);
   const choose = async (file: File | undefined) => {
     if (!file) return;
     setResult(null);
     setProblem("");
     const excel = /\.xlsx$/i.test(file.name);
     try {
-      setCsv(excel ? kalodataCsv(await readSheet(await file.arrayBuffer())) : await file.text());
+      const rows = excel ? await readSheet(await file.arrayBuffer()) : null;
+      setSheetRows(rows);
+      setCsv(rows ? kalodataCsv(rows, waOnly) : await file.text());
       setKalodata(excel);
     } catch (e) {
       setCsv("");
@@ -302,6 +307,9 @@ function ImportSheet({ data, done, onClose }: { data: AffiliateData; done: Done;
       <div className="v2-stack" style={{ gap: 10 }}>
         <p className="v2-small">Choose a Kalodata Excel export (new creators are added, sales and followers of existing ones are updated), or a CSV file, or paste from a spreadsheet. The first line names the columns; only <b>handle</b> is required: {IMPORT_COLUMNS.join(", ")}.</p>
         <input type="file" accept=".xlsx,.csv,text/csv,text/plain" aria-label="Excel or CSV file" onChange={(e) => void choose(e.target.files?.[0])} />
+        {kalodata && sheetRows && (
+          <label className="v2-small"><input type="checkbox" checked={waOnly} onChange={(e) => { setWaOnly(e.target.checked); setCsv(kalodataCsv(sheetRows, e.target.checked)); setResult(null); }} /> Only creators with a WhatsApp number ({readImport(kalodataCsv(sheetRows, true)).creators.length} of {readImport(kalodataCsv(sheetRows)).creators.length})</label>
+        )}
         {problem && <p className="v2-small" role="alert">{problem}</p>}
         <textarea className="np-input" rows={8} aria-label="Creator list" value={csv} placeholder="handle,name,category,month_gmv" onChange={(e) => { setCsv(e.target.value); setResult(null); }} />
         <BdPick data={data} value={bd} onChange={setBd} />
@@ -322,7 +330,7 @@ function Today({ data, onOpen }: { data: AffiliateData; onOpen: (id: string) => 
   const active = data.bds.filter((b) => b.active);
   const [picked, setPicked] = useState("");
   const bd = active.find((b) => b.id === picked) ?? active[0];
-  if (!bd) return <p className="v2-muted">No active BD yet. Add one under Manager, BD Team.</p>;
+  if (!bd) return <p className="v2-muted">No active BD yet. Add one under Manager, BD Ranking.</p>;
   const mine = data.creators.filter((c) => c.bd_id === bd.id);
   const todos = mine.map((c) => ({ c, todo: todoFor(c, data.settings.protection_days) }));
   const due = (Object.keys(TODO) as Todo[]).flatMap((kind) => todos.filter((t) => t.todo === kind));
@@ -370,42 +378,6 @@ function Today({ data, onOpen }: { data: AffiliateData; onOpen: (id: string) => 
   );
 }
 
-function Team({ data, done }: { data: AffiliateData; done: Done }) {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const add = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (await done(await post({ action: "bd", name, email }), "BD added")) { setName(""); setEmail(""); }
-  };
-  return (
-    <section className="v2-card v2-stack" style={{ gap: 12 }}>
-      <form className="ad-bar" onSubmit={add}>
-        <input className="np-input" style={{ flex: "1 1 160px" }} required aria-label="BD name" placeholder="BD name" value={name} onChange={(e) => setName(e.target.value)} />
-        <input className="np-input" style={{ flex: "1 1 200px" }} type="email" aria-label="BD email" placeholder="Email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <button type="submit" className="ad-btn-ghost on"><Icon name="plus" size={15} /> Add BD</button>
-      </form>
-      <div className="v2-tablewrap">
-        <table className="v2-table ad-table">
-          <thead><tr><th>BD</th><th>Email</th><th className="num">Creators</th><th>Status</th><th /></tr></thead>
-          <tbody>
-            {data.bds.map((b) => (
-              <tr key={b.id}>
-                <td><b>{b.name}</b></td>
-                <td>{b.email ?? "—"}</td>
-                <td className="num">{data.creators.filter((c) => c.bd_id === b.id).length}</td>
-                <td><Pill tone={b.active ? "ok" : "mute"}>{b.active ? "Active" : "Paused"}</Pill></td>
-                <td><button type="button" className="ad-btn-ghost" onClick={async () => void done(await post({ action: "bd-active", bdId: b.id, active: !b.active }), b.active ? "BD paused" : "BD active")}>{b.active ? "Pause" : "Activate"}</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!data.bds.length && <p className="v2-muted">No BDs yet. Add your first one above.</p>}
-      <p className="v2-small">A paused BD gets no new creators. Their current creators stay until you move them.</p>
-    </section>
-  );
-}
-
 function Rules({ data, done }: { data: AffiliateData; done: Done }) {
   const [commission, setCommission] = useState(String(data.settings.commission_pct));
   const [days, setDays] = useState(String(data.settings.protection_days));
@@ -423,6 +395,12 @@ function Rules({ data, done }: { data: AffiliateData; done: Done }) {
         <button type="submit" className="ad-btn-ghost on">Save</button>
       </form>
       <p className="v2-small">Tiers by sales this month: S RM 100K and up, A RM 10K to 100K, B RM 1K to 10K, C under RM 1K. N: first 45 days with us.</p>
+      <div className="v2-tablewrap">
+        <table className="v2-table ad-table">
+          <thead><tr><th>Tier</th><th>Who handles</th><th>Sample</th><th>Follow-up</th></tr></thead>
+          <tbody>{TIERS.map((t) => <tr key={t}><td><b>{t}</b></td><td>{TIER_PLAY[t].who}</td><td>{TIER_PLAY[t].sample}</td><td>{TIER_PLAY[t].follow}</td></tr>)}</tbody>
+        </table>
+      </div>
     </section>
   );
 }

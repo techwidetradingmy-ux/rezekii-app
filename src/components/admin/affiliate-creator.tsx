@@ -250,7 +250,7 @@ export function MyCreators({ data, onOpen }: { data: AffiliateData; onOpen: (id:
   const [q, setQ] = useState("");
   const [chip, setChip] = useState("");
   const bd = active.find((b) => b.id === picked) ?? active[0];
-  if (!bd) return <p className="v2-muted">No active BD yet. Add one under Manager, BD Team.</p>;
+  if (!bd) return <p className="v2-muted">No active BD yet. Add one under Manager, BD Ranking.</p>;
   const mine = data.creators.filter((c) => c.bd_id === bd.id);
   const find = q.trim().replace(/^@/, "").toLowerCase();
   const tiers = TIERS.map((t) => [t, mine.filter((c) => tierOf(c.month_gmv, c.joined_on) === t).length] as const).filter(([, n]) => n);
