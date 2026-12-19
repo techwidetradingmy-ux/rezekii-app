@@ -146,7 +146,9 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
             </select>
             <a className="ad-btn-ghost" href={`https://www.tiktok.com/@${c.handle}`} target="_blank" rel="noreferrer">Open TikTok</a>
             {c.whatsapp
-              ? <a className="ad-btn-ghost" href={`https://wa.me/${c.whatsapp}`} target="_blank" rel="noreferrer">Open WhatsApp</a>
+              ? data.bds.some((b) => b.id === c.bd_id && b.active)
+                ? <Link className="ad-btn-ghost" href={`/admin/affiliate/whatsapp?bd=${c.bd_id}&chat=${c.id}`}>Open WhatsApp</Link>
+                : <a className="ad-btn-ghost" href={`https://wa.me/${c.whatsapp}`} target="_blank" rel="noreferrer">Open WhatsApp</a>
               : <button type="button" className="ad-btn-ghost" onClick={() => phoneAt.current?.focus()}>Add WhatsApp</button>}
             <button type="button" className="ad-btn-ghost on" onClick={() => formAt.current?.scrollIntoView({ behavior: "smooth" })}>Log Contact</button>
           </div>
