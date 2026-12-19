@@ -361,3 +361,16 @@
 .aos-bd-jump { background: #eafaf1; border: 1px solid #a7e3c3; color: #067a47; }
 .aos .ad-table tr.aos-at td { background: #e3f9ec; }
 .aos .ad-table tr.aos-at td:first-child { box-shadow: inset 4px 0 #00c271; }
+
+/* TikTok when there is no number, and the right-click menu on a WhatsApp chat (owner, 19 Dec 2026). */
+.aos-tt-jump { display: inline-block; white-space: nowrap; border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 13px; text-decoration: none; background: #111; color: #fff; }
+.aos-chips button[data-first] { margin-left: 14px; }
+.aos-wa-menu { position: fixed; z-index: 60; width: 220px; padding: 6px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 34px rgba(11, 61, 36, .19); }
+.aos-wa-menu button { display: grid; grid-template-columns: 20px 1fr; column-gap: 12px; align-items: center; width: 100%; height: 42px; padding: 0 14px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.aos-wa-menu button:hover { background: #f1f7f3; }
+.aos-wa-menu svg { width: 18px; height: 18px; justify-self: center; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.aos-wa-menu .red { color: #c62828; }
+.aos-wa-mask { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; background: rgba(11, 31, 20, .44); }
+.aos-wa-ask { width: 300px; max-width: 100%; padding: 22px; background: #fff; border-radius: 18px; }
+.aos-wa-ask > div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.aos-wa-ask .go { border: 0; border-radius: 10px; padding: 10px 16px; background: #c62828; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }

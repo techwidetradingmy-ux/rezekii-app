@@ -36,6 +36,18 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const [wa, setWa] = useState<WaState | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Right-click on a chat: the menu, then one question before anything is removed.
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [ask, setAsk] = useState<{ id: string; action: "clear-chat" | "delete-chat" } | null>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const shut = () => setMenu(null);
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") shut(); };
+    window.addEventListener("click", shut);
+    window.addEventListener("scroll", shut, true);
+    window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("click", shut); window.removeEventListener("scroll", shut, true); window.removeEventListener("keydown", key); };
+  }, [menu]);
   const bd = active.find((b) => b.id === bdId) ?? active[0];
   // A number that isn't linked shows its QR code straight away, with no button to press.
   const mineNow = wa?.numbers.find((n) => n.bd_id === bd?.id);
@@ -90,7 +102,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const mine = data.creators.filter((c) => c.bd_id === bd.id && c.whatsapp);
   const due = (c: Creator) => !!c.next_follow_on && c.next_follow_on <= myDay();
   const find = q.trim().replace(/^@/, "").toLowerCase();
-  const shown = mine.filter((c) => (tab === "all" || (tab === "follow" && due(c))) && (!find || `${c.handle} ${c.name ?? ""}`.toLowerCase().includes(find)));
+  const shown = mine.filter((c) => (c.id === creatorId || !wa?.hidden.includes(c.id)) && (tab === "all" || (tab === "follow" && due(c))) && (!find || `${c.handle} ${c.name ?? ""}`.toLowerCase().includes(find)));
   const creator = mine.find((c) => c.id === creatorId) ?? null;
   const tier = creator ? tierOf(creator.month_gmv, creator.joined_on) : null;
   const todo = creator ? todoFor(creator, data.settings.protection_days) : null;
@@ -103,6 +115,11 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const pick = (id: string) => { setBdId(id); setCreatorId(""); setPeerId(""); setQ(""); setTab("all"); setLimit(50); clear(); };
   const fill = (k: TemplateKey) => { setKey(k); if (creator) setText(fillTemplate(templatesOf(data.settings.templates)[k], { Nama: creator.name || creator.handle, BD: bd.name, Komisen: `${data.settings.commission_pct}%` })); };
   const send = async () => { if (creator && (await post({ action: "send", creatorId: creator.id, body: text }))) clear(); };
+  const remove = async () => {
+    if (!ask || !(await post({ action: ask.action, creatorId: ask.id }))) return;
+    if (ask.action === "delete-chat" && ask.id === creatorId) setCreatorId("");
+    setAsk(null);
+  };
   const initial = (s: string) => s.charAt(0).toUpperCase();
   const bubble = (m: WaMessage) => (
     <p key={m.id} className={`aos-wa-bubble${m.bd_id === bd.id && m.direction === "out" ? " out" : ""}`}>
@@ -218,7 +235,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
             </div>
             <div className="aos-wa-list">
               {shown.slice(0, limit).map((c) => (
-                <button key={c.id} type="button" className={`aos-wa-chat${c.id === creator?.id ? " on" : ""}`} onClick={() => { setCreatorId(c.id); clear(); }}>
+                <button key={c.id} type="button" className={`aos-wa-chat${c.id === creator?.id ? " on" : ""}`} onClick={() => { setCreatorId(c.id); clear(); }} onContextMenu={(e) => { e.preventDefault(); setMenu({ id: c.id, x: Math.min(e.clientX, window.innerWidth - 232), y: Math.min(e.clientY, window.innerHeight - 110) }); }}>
                   <span className="aos-wa-face">{initial(c.name || c.handle)}</span>
                   <span><b>{c.name || `@${c.handle}`}</b><small>{due(c) ? "Follow up due" : STAGE_NAME[c.stage]}</small></span>
                   <em>{tierOf(c.month_gmv, c.joined_on) ?? ""}</em>
@@ -273,6 +290,27 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
               </section>
             </>
           )}
+        </div>
+      )}
+      {menu && (
+        <div className="aos-wa-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
+          <button type="button" role="menuitem" onClick={() => setAsk({ id: menu.id, action: "clear-chat" })}>
+            <svg viewBox="0 0 24 24" aria-hidden><path d="M7 21h13M5 13l8-8 6 6-8 8H8l-3-3a2 2 0 0 1 0-3zM9 9l6 6" /></svg>Clear chat history
+          </button>
+          <button type="button" role="menuitem" className="red" onClick={() => setAsk({ id: menu.id, action: "delete-chat" })}>
+            <svg viewBox="0 0 24 24" aria-hidden><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" /></svg>Delete chat
+          </button>
+        </div>
+      )}
+      {ask && (
+        <div className="aos-wa-mask" onClick={() => setAsk(null)}>
+          <div className="aos-wa-ask" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <b>{ask.action === "clear-chat" ? "Clear chat history?" : "Delete chat?"}</b>
+            <div>
+              <button type="button" className="ad-btn-ghost" onClick={() => setAsk(null)}>Cancel</button>
+              <button type="button" className="go" disabled={busy} onClick={() => void remove()}>{ask.action === "clear-chat" ? "Clear" : "Delete"}</button>
+            </div>
+          </div>
         </div>
       )}
     </>

@@ -9,6 +9,8 @@ export type WaState = {
   warm: WarmSettings & { warm_on: boolean; warm_since: string | null };
   numbers: WaNumber[];
   messages: WaMessage[];
+  /** This BD's creators whose chat was deleted from the list. */
+  hidden: string[];
   /** Warm-up messages this BD's number has sent today (Malaysia time). */
   today: number;
 };
@@ -24,11 +26,12 @@ const midnight = () => new Date(`${new Date(Date.now() + 8 * 3600_000).toISOStri
 
 export async function waState(bdId: string, creatorId: string | null, peerId: string | null): Promise<WaState> {
   const chat = creatorId ? `bd_id=eq.${bdId}&creator_id=eq.${creatorId}` : peerId ? `or=(and(bd_id.eq.${bdId},peer_bd_id.eq.${peerId}),and(bd_id.eq.${peerId},peer_bd_id.eq.${bdId}))` : null;
-  const [s, nums, messages, today] = await Promise.all([
+  const [s, nums, messages, today, hidden] = await Promise.all([
     setup(),
     numbers(),
     chat ? json<WaMessage[]>(`aos_wa_log?${chat}&status=neq.discarded&select=${LOG}&order=at.desc,id.desc&limit=1000`) : Promise.resolve([] as WaMessage[]),
     json<{ id: number }[]>(`aos_wa_log?bd_id=eq.${bdId}&peer_bd_id=not.is.null&direction=eq.out&status=eq.sent&at=gte.${encodeURIComponent(midnight())}&select=id&limit=100`),
+    json<{ id: string }[]>(`aos_creators?bd_id=eq.${bdId}&wa_hidden_at=not.is.null&select=id&limit=1000`),
   ]);
   return {
     online: online(s.seen_at),
@@ -36,6 +39,7 @@ export async function waState(bdId: string, creatorId: string | null, peerId: st
     numbers: nums,
     messages: messages.reverse(),
     today: today.length,
+    hidden: hidden.map((c) => c.id),
   };
 }
 
@@ -63,6 +67,23 @@ export async function stopAll(): Promise<void> {
   await write("aos_wa_log?status=eq.queued", "PATCH", { status: "discarded" });
 }
 
+/** Puts a chat back in the list, after a deleted one gets a new message. */
+const showChat = (creatorId: string) => write(`aos_creators?id=eq.${creatorId}&wa_hidden_at=not.is.null`, "PATCH", { wa_hidden_at: null });
+
+/**
+ * Empties one chat in Rezekii (owner, 19 Dec 2026). The text is wiped; the empty rows stay so the same message is not
+ * taken in again. Anything still waiting is not sent. The phone's own WhatsApp is not touched.
+ */
+export async function clearChat(bdId: string, creatorId: string): Promise<void> {
+  await write(`aos_wa_log?bd_id=eq.${bdId}&creator_id=eq.${creatorId}`, "PATCH", { status: "discarded", body: "" });
+}
+
+/** Empties the chat and takes it off the list. The creator stays. */
+export async function deleteChat(bdId: string, creatorId: string): Promise<void> {
+  await clearChat(bdId, creatorId);
+  await write(`aos_creators?id=eq.${creatorId}&bd_id=eq.${bdId}`, "PATCH", { wa_hidden_at: new Date().toISOString() });
+}
+
 /** Puts a message in the queue after someone pressed Send. False when the BD's number isn't connected. */
 export async function queueMessage(bdId: string, creatorId: string, body: string, by: string, draftId: number | null): Promise<boolean> {
   const [n] = await json<{ state: string }[]>(`aos_wa_numbers?bd_id=eq.${bdId}&select=state`);
@@ -72,8 +93,9 @@ export async function queueMessage(bdId: string, creatorId: string, body: string
   else {
     // Only a draft that is still a draft: pressing Send twice sends once.
     const sent = await json<unknown[]>(`aos_wa_log?id=eq.${draftId}&bd_id=eq.${bdId}&creator_id=eq.${creatorId}&status=eq.draft&select=id`, { method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify({ body, status: "queued", by_name: by, at: new Date().toISOString() }) });
-    return sent.length > 0;
+    if (!sent.length) return false;
   }
+  await showChat(creatorId);
   return true;
 }
 
@@ -142,4 +164,5 @@ async function keep(m: SyncMessage, byInstance: Map<string, string>, nums: WaNum
     if (m.kind === "draft" && !nums.find((n) => n.bd_id === bdId)?.drafts) return;
   } else if (m.kind === "draft") return;
   await write("aos_wa_log?on_conflict=external_id", "POST", { bd_id: bdId, creator_id: creatorId, peer_bd_id: peer?.bd_id ?? null, direction: m.direction, body: m.body, status: m.kind, external_id: m.externalId, at: m.at }, "resolution=ignore-duplicates,return=minimal");
+  if (creatorId && m.direction === "in") await showChat(creatorId);
 }

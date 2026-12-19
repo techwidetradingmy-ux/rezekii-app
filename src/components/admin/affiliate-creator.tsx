@@ -280,7 +280,7 @@ export function MyCreators({ data, onOpen }: { data: AffiliateData; onOpen: (id:
   const tiers = TIERS.map((t) => [t, mine.filter((c) => tierOf(c.month_gmv, c.joined_on) === t).length] as const).filter(([, n]) => n);
   const shown = mine
     .filter((c) => !find || `${c.handle} ${c.name ?? ""}`.toLowerCase().includes(find))
-    .filter((c) => !chip || (chip === "nowa" ? !c.whatsapp : tierOf(c.month_gmv, c.joined_on) === chip))
+    .filter((c) => !chip || (chip === "wa" ? !!c.whatsapp : chip === "tt" ? !c.whatsapp : tierOf(c.month_gmv, c.joined_on) === chip))
     .sort((a, b) => (b.tt?.paid ?? -1) - (a.tt?.paid ?? -1));
   const total = mine.reduce((n, c) => n + (c.tt?.paid ?? 0), 0);
   return (
@@ -300,14 +300,14 @@ export function MyCreators({ data, onOpen }: { data: AffiliateData; onOpen: (id:
         <Search value={q} onChange={setQ} placeholder="Search username or name" />
       </div>
       <div className="aos-chips">
-        {[["", "All"], ...TIERS.map((t) => [t, t]), ["nowa", "No WhatsApp"]].map(([k, label]) => (
-          <button key={k} type="button" aria-pressed={chip === k} className={chip === k ? "on" : ""} onClick={() => setChip(k)}>{label}</button>
+        {[["", "All"], ...TIERS.map((t) => [t, t]), ["wa", "WhatsApp"], ["tt", "TikTok"]].map(([k, label]) => (
+          <button key={k} type="button" data-first={k === "wa" || undefined} aria-pressed={chip === k} className={chip === k ? "on" : ""} onClick={() => setChip(k)}>{label}</button>
         ))}
       </div>
       <section className="v2-card" style={{ padding: "8px 12px" }}>
         <div className="v2-tablewrap">
           <table className="v2-table ad-table">
-            <thead><tr><th>Creator</th><th>Tier</th><th>Stage</th><th className="num">Sales via us</th><th className="num">Videos</th><th className="num">Followers</th><th>WhatsApp</th><th>Last contact</th><th>Next step</th></tr></thead>
+            <thead><tr><th>Creator</th><th>Tier</th><th>Stage</th><th className="num">Sales via us</th><th className="num">Videos</th><th className="num">Followers</th><th>Contact</th><th>Last contact</th><th>Next step</th></tr></thead>
             <tbody>
               {shown.map((c) => {
                 const todo = todoFor(c, data.settings.protection_days);
@@ -319,7 +319,7 @@ export function MyCreators({ data, onOpen }: { data: AffiliateData; onOpen: (id:
                     <td className="num ad-nowrap">{rm(c.tt?.paid)}</td>
                     <td className="num">{num(c.tt?.videos)}</td>
                     <td className="num">{num(c.followers)}</td>
-                    <td onClick={(e) => c.whatsapp && e.stopPropagation()}>{c.whatsapp ? <Link className="aos-wa-jump" href={`/admin/affiliate/whatsapp?bd=${bd.id}&chat=${c.id}`}>WhatsApp</Link> : <Pill tone="mute">None</Pill>}</td>
+                    <td onClick={(e) => c.whatsapp && e.stopPropagation()}>{c.whatsapp ? <Link className="aos-wa-jump" href={`/admin/affiliate/whatsapp?bd=${bd.id}&chat=${c.id}`}>WhatsApp</Link> : <a className="aos-tt-jump" href={`https://www.tiktok.com/@${encodeURIComponent(c.handle)}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>TikTok ↗</a>}</td>
                     <td className="ad-nowrap">{day(c.last_contact_at)}</td>
                     <td><button type="button" className="ad-btn-ghost ad-nowrap">{todo ? TODO[todo].name : "Open"}</button></td>
                   </tr>

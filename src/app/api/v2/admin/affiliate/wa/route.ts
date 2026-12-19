@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/app/current-user";
 import { actorName } from "@/modules/admin/admins.ts";
-import { discardDraft, queueMessage, saveWarm, setDrafts, setWarm, stopAll, waState, wantLogout, wantQr } from "@/modules/affiliate/wa.ts";
+import { clearChat, deleteChat, discardDraft, queueMessage, saveWarm, setDrafts, setWarm, stopAll, waState, wantLogout, wantQr } from "@/modules/affiliate/wa.ts";
 import { readWarm } from "@/modules/affiliate/wa-rules.ts";
 
 export const dynamic = "force-dynamic";
@@ -54,7 +54,11 @@ export async function POST(req: NextRequest) {
     else if (b.action === "qr") await wantQr(bd);
     else if (b.action === "logout") await wantLogout(bd);
     else if (b.action === "drafts") await setDrafts(bd, b.on === true);
-    else if (b.action === "send") {
+    else if (b.action === "clear-chat" || b.action === "delete-chat") {
+      const creator = id(b.creatorId);
+      if (!creator) return no("Which chat?");
+      await (b.action === "clear-chat" ? clearChat : deleteChat)(bd, creator);
+    } else if (b.action === "send") {
       const creator = id(b.creatorId), body = String(b.body ?? "").trim().slice(0, 4000);
       if (!creator || !body) return no("Write a message first.");
       if (!(await queueMessage(bd, creator, body, actorName(user.email), draft))) return no("This number is not connected, or the message was already sent.");
