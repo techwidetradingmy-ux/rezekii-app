@@ -138,8 +138,9 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
             <p>{[name, c.bd_id ? `BD: ${who(c.bd_id)}` : "No BD", c.last_contact_at ? `Last contact ${day(c.last_contact_at)}` : "Not contacted yet"].filter(Boolean).join(" · ")}</p>
           </div>
           <div className="ad-bar">
-            <select className="np-input" style={{ width: "auto" }} aria-label="Assign to BD" value="" disabled={busy} onChange={(e) => e.target.value && void assign(e.target.value)}>
-              <option value="">{c.bd_id ? "Change BD" : "Assign BD"}</option>
+            <select className="np-input" style={{ width: "auto" }} aria-label="Assign to BD" value={c.bd_id ?? ""} disabled={busy} onChange={(e) => e.target.value && e.target.value !== c.bd_id && void assign(e.target.value)}>
+              {!c.bd_id && <option value="">Assign BD</option>}
+              {c.bd_id && <option value={c.bd_id}>{who(c.bd_id)}</option>}
               {data.bds.filter((b) => b.active && b.id !== c.bd_id).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               {c.bd_id && <option value="none">Nobody</option>}
             </select>
