@@ -37,14 +37,14 @@ async function post(body: Record<string, unknown>): Promise<Reply> {
 }
 type Done = (r: Reply, message: string) => Promise<boolean>;
 
-const SLUG = { "": "Overview", ranking: "BD Ranking", list: "Affiliates", team: "BD Ranking", today: "My Creators", mine: "My Creators", whatsapp: "WhatsApp", samples: "Samples", pool: "Pool & Links", templates: "Templates", guide: "How It Works" } as const;
+const SLUG = { "": "Overview", ranking: "BD Ranking", list: "Creators", team: "BD Ranking", today: "My Creators", mine: "My Creators", whatsapp: "WhatsApp", samples: "Samples", pool: "Pool & Links", templates: "Templates", guide: "How It Works" } as const;
 type Page = (typeof SLUG)[keyof typeof SLUG];
 const BD_PAGES: Page[] = ["My Creators", "WhatsApp", "Samples", "Pool & Links", "Templates", "How It Works"];
 /** Heading in two halves (the second is green), then one plain line. */
 const HEAD: Record<Page, [string, string, string]> = {
   Overview: ["How The Whole Team", "Is Doing", "See every BD, every creator and where they get stuck."],
   "BD Ranking": ["Who Is", "Ahead", "Ranked by sales and by videos. Add or pause a BD here."],
-  Affiliates: ["Every Creator,", "One List", "Filter, check and assign."],
+  Creators: ["Every Creator,", "One List", "Filter, check and assign."],
   "My Creators": ["My", "Creators", "Everyone this BD looks after. Open one to see everything about them."],
   "Pool & Links": ["Pick A Creator,", "Send A Link.", "Creators with no BD yet. Send one a product link."],
   Templates: ["Ready Messages.", "One Tap To Copy.", "T1 to T5 for every step."],
@@ -83,7 +83,7 @@ export function LiveAffiliate() {
   const show = (id: string) => { go("creator", id); window.scrollTo({ top: 0 }); };
   const close = () => go("creator", null);
   const open = data?.creators.find((c) => c.id === openId);
-  // Clicking the Affiliates tab while on the list starts it again with no filters. From a creator it only goes back.
+  // Clicking the Creators tab while on the list starts it again with no filters. From a creator it only goes back.
   const [fresh, setFresh] = useState(0);
   useEffect(() => {
     const again = (e: MouseEvent) => {
@@ -108,7 +108,7 @@ export function LiveAffiliate() {
           <div className="aos-in" hidden={!!open}>
             {page === "Overview" && <AffiliateOverview data={data} />}
             {page === "BD Ranking" && <BdRanking data={data} done={done} post={post} onOpen={show} />}
-            {page === "Affiliates" && <Creators key={fresh} data={data} done={done} onOpen={show} />}
+            {page === "Creators" && <Creators key={fresh} data={data} done={done} onOpen={show} />}
             {page === "My Creators" && <MyCreators data={data} onOpen={show} />}
             {page === "WhatsApp" && <WhatsApp data={data} onOpen={show} />}
             {page === "Samples" && <Samples data={data} done={done} post={post} onOpen={show} />}

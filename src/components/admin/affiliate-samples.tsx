@@ -62,7 +62,7 @@ export function Samples({ data, done, post, onOpen }: Act & { data: AffiliateDat
 
   const reminder = (s: Sample) => fillTemplate(templatesOf(data.settings.templates).T4, { Nama: s.nick?.trim() || s.username, Produk: s.product });
   const copy = (s: Sample) => navigator.clipboard.writeText(reminder(s)).then(() => toast("Reminder copied")).catch(() => toast("Couldn\u2019t copy the message."));
-  const add = async (s: Sample) => void done(await post({ action: "add", creator: { handle: s.username, name: s.nick ?? "" }, bdId: bd || null }), "Added to Affiliates");
+  const add = async (s: Sample) => void done(await post({ action: "add", creator: { handle: s.username, name: s.nick ?? "" }, bdId: bd || null }), "Added to Creators");
 
   const tell = (s: Sample) => fillTemplate(templatesOf(data.settings.templates).T3, { Nama: s.nick?.trim() || s.username, Produk: s.product, Kurier: s.track?.courier ?? "", Tracking: s.track?.tracking ?? "" });
   const save = async (s: Sample, courier: string, tracking: string) => {

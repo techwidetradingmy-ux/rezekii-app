@@ -296,7 +296,7 @@ const intoView = (row: HTMLTableRowElement | null) => row?.scrollIntoView({ bloc
 /** One BD's page: the month, what is due today, and everyone they look after. */
 export function MyCreators({ data, onOpen }: { data: AffiliateData; onOpen: (id: string) => void }) {
   const active = data.bds.filter((b) => b.active);
-  // Arriving from a BD name on the Affiliates list: that BD is picked and the creator is marked.
+  // Arriving from a BD name on the Creators list: that BD is picked and the creator is marked.
   const query = useSearchParams();
   const at = query.get("at");
   const [picked, setPicked] = useState(query.get("bd") ?? "");

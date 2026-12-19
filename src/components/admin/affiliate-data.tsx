@@ -45,7 +45,7 @@ const OUT: Card[] = [
 ];
 const ASK: [Name, Hue, string, string][] = [
   ["note", "ink", "What is Notion for?", "The handbook: guide, SOPs, training, meeting notes. Not live numbers, which go out of date the same day. Not connected to Rezekii."],
-  ["table", "leaf", "Excel or Sheets?", "Affiliates has an Export button. Filter first, then export."],
+  ["table", "leaf", "Excel or Sheets?", "Creators has an Export button. Filter first, then export."],
   ["chip", "violet", "AI agents and part-timers?", "Same screens, same guide. A read-only key for an agent is not built yet."],
   ["report", "amber", "Weekly report?", "Optional: a one-way summary page into Notion. Not built yet."],
 ];
