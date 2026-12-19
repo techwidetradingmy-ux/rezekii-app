@@ -109,7 +109,6 @@ export function AffiliateOverview({ data }: { data: AffiliateData }) {
             </tbody>
           </table>
         </div>
-        {o.affiliates > o.ranked && <p className="aos-note">{n(o.affiliates - o.ranked)} have no monthly sales figure yet, so no tier.</p>}
       </section>
       <section className="aos-card">
         <header><b>Targets This Month</b><span>Targets not set yet</span></header>

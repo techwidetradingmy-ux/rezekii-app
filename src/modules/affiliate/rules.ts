@@ -5,15 +5,15 @@ export type Tier = "S" | "A" | "B" | "C" | "N";
 export const NEW_DAYS = 45;
 
 /**
- * The creator's tier from this month's sales (owner, 17 Dec 2026). N: the first 45 days with us, when the join date is known.
- * No sales figure yet means no tier, never a guess.
+ * The creator's tier from this month's sales (owner, 17 Dec 2026). N: the first 45 days with us, when the join date is known,
+ * or no sales figure yet (owner, 19 Dec 2026).
  */
-export function tierOf(monthGmv: number | null, joinedOn: string | null, now = new Date()): Tier | null {
+export function tierOf(monthGmv: number | null, joinedOn: string | null, now = new Date()): Tier {
   if (joinedOn) {
     const days = Math.floor((now.getTime() - Date.parse(`${joinedOn}T00:00:00+08:00`)) / 86_400_000);
     if (days >= 0 && days < NEW_DAYS) return "N";
   }
-  if (monthGmv === null) return null;
+  if (monthGmv === null) return "N";
   return monthGmv >= 100_000 ? "S" : monthGmv >= 10_000 ? "A" : monthGmv >= 1_000 ? "B" : "C";
 }
 

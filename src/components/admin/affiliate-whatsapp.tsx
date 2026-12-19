@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { TODO } from "@/components/admin/affiliate-creator";
@@ -21,8 +22,10 @@ const API = "/api/v2/admin/affiliate/wa";
  */
 export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: string) => void }) {
   const active = data.bds.filter((b) => b.active);
-  const [bdId, setBdId] = useState("");
-  const [creatorId, setCreatorId] = useState("");
+  // The WhatsApp button on My Creators opens this page on that BD and that creator.
+  const query = useSearchParams();
+  const [bdId, setBdId] = useState(query.get("bd") ?? "");
+  const [creatorId, setCreatorId] = useState(query.get("chat") ?? "");
   const [peerId, setPeerId] = useState("");
   const [warming, setWarming] = useState(false);
   const [q, setQ] = useState("");

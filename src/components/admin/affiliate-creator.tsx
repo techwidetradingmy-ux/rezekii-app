@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useDemo } from "@/components/demo";
 import { Pill, Search, type Tone } from "@/components/admin/bits";
@@ -259,10 +261,16 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
   );
 }
 
+/** Brings the marked row to the middle of the screen. Kept outside the component so it runs once, not on every render. */
+const intoView = (row: HTMLTableRowElement | null) => row?.scrollIntoView({ block: "center" });
+
 /** One BD's creators with the figures side by side. */
 export function MyCreators({ data, onOpen }: { data: AffiliateData; onOpen: (id: string) => void }) {
   const active = data.bds.filter((b) => b.active);
-  const [picked, setPicked] = useState("");
+  // Arriving from a BD name on the Affiliates list: that BD is picked and the creator is marked.
+  const query = useSearchParams();
+  const at = query.get("at");
+  const [picked, setPicked] = useState(query.get("bd") ?? "");
   const [q, setQ] = useState("");
   const [chip, setChip] = useState("");
   const bd = active.find((b) => b.id === picked) ?? active[0];
@@ -304,14 +312,14 @@ export function MyCreators({ data, onOpen }: { data: AffiliateData; onOpen: (id:
               {shown.map((c) => {
                 const todo = todoFor(c, data.settings.protection_days);
                 return (
-                  <tr key={c.id} className="click" onClick={() => onOpen(c.id)}>
+                  <tr key={c.id} className={`click${c.id === at ? " aos-at" : ""}`} ref={c.id === at ? intoView : undefined} onClick={() => onOpen(c.id)}>
                     <td><b>@{c.handle}</b><div className="v2-small">{c.tt?.topShop ?? c.name ?? ""}</div></td>
                     <td>{tierPill(c) ?? "—"}</td>
                     <td className="ad-nowrap">{STAGE_NAME[c.stage]}</td>
                     <td className="num ad-nowrap">{rm(c.tt?.paid)}</td>
                     <td className="num">{num(c.tt?.videos)}</td>
                     <td className="num">{num(c.followers)}</td>
-                    <td>{c.whatsapp ? <Pill tone="ok">Saved</Pill> : <Pill tone="mute">None</Pill>}</td>
+                    <td onClick={(e) => c.whatsapp && e.stopPropagation()}>{c.whatsapp ? <Link className="aos-wa-jump" href={`/admin/affiliate/whatsapp?bd=${bd.id}&chat=${c.id}`}>WhatsApp</Link> : <Pill tone="mute">None</Pill>}</td>
                     <td className="ad-nowrap">{day(c.last_contact_at)}</td>
                     <td><button type="button" className="ad-btn-ghost ad-nowrap">{todo ? TODO[todo].name : "Open"}</button></td>
                   </tr>

@@ -6,7 +6,7 @@ const INFO: Record<Tier, { name: string; range: string; slice: string; shield: [
   A: { name: "Top", range: "RM 10K to 100K", slice: "#00a862", shield: ["#10a567", "#2fd08b", "#fff"] },
   B: { name: "Growing", range: "RM 1K to 10K", slice: "#2563eb", shield: ["#2a5fe0", "#8fb0ff", "#fff"] },
   C: { name: "Starter", range: "Under RM 1K", slice: "#b9c4c0", shield: ["#e6eae9", "#c3ccc9", "#4a5568"] },
-  N: { name: "New", range: "First 45 days with us", slice: "#e3a330", shield: ["#fff4da", "#d99413", "#8a5a00"] },
+  N: { name: "New", range: "New, or no sales yet", slice: "#e3a330", shield: ["#fff4da", "#d99413", "#8a5a00"] },
 };
 
 function Shield({ tier }: { tier: Tier }) {
@@ -32,9 +32,7 @@ export function TierBoard({ creators, picked, onPick }: { creators: Creator[]; p
     if (t) count[t]++;
   }
   const total = creators.length;
-  const unranked = total - TIERS.reduce((n, t) => n + count[t], 0);
   let at = 0;
-  // Creators with no sales figure yet have no tier: they stay the pale part of the ring.
   const slices = TIERS.map((t) => { const from = at; at += total ? (count[t] / total) * 100 : 0; return `${INFO[t].slice} ${from}% ${at}%`; });
   return (
     <section className="aos-card">
@@ -53,7 +51,6 @@ export function TierBoard({ creators, picked, onPick }: { creators: Creator[]; p
           </button>
         ))}
       </div>
-      {unranked > 0 && <p className="aos-note">{unranked.toLocaleString("en-MY")} of them have no sales figure yet, so no tier.</p>}
     </section>
   );
 }

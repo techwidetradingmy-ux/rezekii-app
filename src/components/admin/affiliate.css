@@ -354,3 +354,10 @@
 .aos-ticket > b { font-size: 19px; letter-spacing: .04em; overflow-wrap: anywhere; }
 @media (max-width: 900px) { .aos-samples { grid-template-columns: 1fr; } .aos-parcel { position: static; max-height: none; } }
 .aos-ticket .ad-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+
+/* Jumps between the lists and WhatsApp (owner, 19 Dec 2026). */
+.aos-wa-jump, .aos-bd-jump { display: inline-block; white-space: nowrap; border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 13px; text-decoration: none; }
+.aos-wa-jump { background: #00c271; color: #fff; }
+.aos-bd-jump { background: #eafaf1; border: 1px solid #a7e3c3; color: #067a47; }
+.aos .ad-table tr.aos-at td { background: #e3f9ec; }
+.aos .ad-table tr.aos-at td:first-child { box-shadow: inset 4px 0 #00c271; }

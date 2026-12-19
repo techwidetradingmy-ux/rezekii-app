@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
@@ -235,7 +236,9 @@ function Creators({ data, done, onOpen }: { data: AffiliateData; done: Done; onO
                     <td>{c.month?.last != null && tierOf(c.month.last, c.joined_on) ? <Pill tone={TONE[tierOf(c.month.last, c.joined_on)!]}>{tierOf(c.month.last, c.joined_on)}</Pill> : "—"}</td>
                     <td className="num">{rm(c.tt?.paid ?? null)}</td>
                     <td className="num">{num(c.tt?.videos ?? null)}</td>
-                    <td className="ad-nowrap">{c.bd_id ? bdName.get(c.bd_id) ?? "—" : <Pill tone="warn">No BD</Pill>}</td>
+                    <td className="ad-nowrap" onClick={(e) => c.bd_id && e.stopPropagation()}>{!c.bd_id ? <Pill tone="warn">No BD</Pill>
+                      : data.bds.some((b) => b.id === c.bd_id && b.active) ? <Link className="aos-bd-jump" href={`/admin/affiliate/mine?bd=${c.bd_id}&at=${c.id}`}>{bdName.get(c.bd_id)} →</Link>
+                      : bdName.get(c.bd_id) ?? "—"}</td>
                   </tr>
                 );
               })}

@@ -5,7 +5,7 @@ import { instanceOf, readSync, readWarm, logoutWanted } from "./wa-rules.ts";
 
 test("tiers follow this month's sales", () => {
   assert.deepEqual([100_000, 99_999.99, 10_000, 9_999, 1_000, 999, 0].map((g) => tierOf(g, null)), ["S", "A", "A", "B", "B", "C", "C"]);
-  assert.equal(tierOf(null, null), null);
+  assert.equal(tierOf(null, null), "N"); // no sales figure yet
 });
 
 test("N is the first 45 days with us", () => {
@@ -67,7 +67,8 @@ test("overview counts each step, tiers and each BD", () => {
   const c = (stage: Stage, bd_id: string | null, last: string | null, gmv: number | null) => ({ stage, bd_id, last_contact_at: last, month_gmv: gmv, joined_on: null });
   const o = overviewOf([c("new", "a", null, null), c("video", "a", "2026-12-02T03:00:00Z", 20_000), c("sale", "b", "2026-11-02T03:00:00Z", 500), c("replied", null, null, null)], ["a", "b"], now);
   assert.deepEqual(o.funnel, { outreached: 3, replied: 3, requested: 2, posted: 2, sold: 1 });
-  assert.equal(o.ranked, 2);
+  assert.equal(o.ranked, 4);
+  assert.equal(o.tiers.N, 2); // no sales figure yet
   assert.equal(o.tiers.A, 1);
   assert.equal(o.tiers.C, 1);
   assert.deepEqual(o.bds.map((b) => [b.affiliates, b.posted, b.outreachThisMonth]), [[2, 1, 1], [1, 1, 0]]);
