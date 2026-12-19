@@ -27,7 +27,7 @@ export async function waState(bdId: string, creatorId: string | null, peerId: st
   const [s, nums, messages, today] = await Promise.all([
     setup(),
     numbers(),
-    chat ? json<WaMessage[]>(`aos_wa_log?${chat}&status=neq.discarded&select=${LOG}&order=at.desc,id.desc&limit=100`) : Promise.resolve([] as WaMessage[]),
+    chat ? json<WaMessage[]>(`aos_wa_log?${chat}&status=neq.discarded&select=${LOG}&order=at.desc,id.desc&limit=1000`) : Promise.resolve([] as WaMessage[]),
     json<{ id: number }[]>(`aos_wa_log?bd_id=eq.${bdId}&peer_bd_id=not.is.null&direction=eq.out&status=eq.sent&at=gte.${encodeURIComponent(midnight())}&select=id&limit=100`),
   ]);
   return {
