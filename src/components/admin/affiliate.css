@@ -42,8 +42,7 @@
 .aos-row > div { min-width: 0; }
 .aos-row b { display: block; }
 .aos-row small { color: var(--muted); font-size: 12px; }
-.aos-row > :last-child:not(:nth-child(2)) { margin-left: auto; }
-.aos-row > div:only-child { margin-left: 0; }
+.aos-row > :last-child:not(:nth-child(2), :only-child) { margin-left: auto; }
 .aos-bin { display: grid; place-items: center; width: 32px; height: 32px; margin: -6px 0; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--muted); cursor: pointer; }
 .aos-bin:hover { background: #fdecec; color: #c62828; }
 .aos-bin svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
