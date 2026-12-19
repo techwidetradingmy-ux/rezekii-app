@@ -39,7 +39,7 @@ export function TierBoard({ creators, picked, onPick }: { creators: Creator[]; p
       <header><b>Tiers</b><span>The higher the tier, the closer the follow-up</span></header>
       <div className="aos-tiers">
         <div className="aos-donut" style={{ background: `conic-gradient(${slices.join(", ")}, #e9f2ee ${at}% 100%)` }}>
-          <div><b>{total.toLocaleString("en-MY")}</b><small>affiliates</small></div>
+          <div><b>{total.toLocaleString("en-MY")}</b><small>creators</small></div>
         </div>
         {TIERS.map((t) => (
           <button key={t} type="button" className={`aos-tier ${t}${picked === t ? " on" : ""}`} aria-pressed={picked === t} onClick={() => onPick(picked === t ? "" : t)}>

@@ -45,10 +45,10 @@ export function AffiliateOverview({ data }: { data: AffiliateData }) {
       <section className="aos-banner">
         <span className="aos-tag">Sales via us</span>
         <strong>—</strong>
-        TikTok sales are not connected yet{f.sold ? ` · ${n(f.sold)} affiliates marked with a sale` : ""}
+        TikTok sales are not connected yet{f.sold ? ` · ${n(f.sold)} creators marked with a sale` : ""}
       </section>
       <div className="aos-grid4">
-        <Tone tone="green" tag="Affiliates" value={n(o.affiliates)} note="Creators in Rezekii" />
+        <Tone tone="green" tag="Creators" value={n(o.affiliates)} note="In Rezekii" />
         <Tone tone="purple" tag="Sample requests" value={got(f.requested)} note="Recorded in Rezekii" />
         <Tone tone="amber" tag="Posted" value={got(f.posted)} note="Video or LIVE" />
         <Tone tone="red" tag="Stuck" value={got(f.requested - f.posted)} note="Asked for a sample, no video yet" />
