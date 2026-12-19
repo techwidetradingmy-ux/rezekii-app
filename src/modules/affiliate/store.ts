@@ -1,7 +1,7 @@
 import { supabaseRest } from "../../integrations/supabase/rest.ts";
 import { sampleGroup, topCategory, ttProducts, ttStats, type NewContact, type NewCreator, type Stage, type Figures, type Target, myDay, type SampleGroup, type TemplateKey, type Templates, type TtProduct, type TtRow, type TtStats } from "./rules.ts";
 
-export type Bd = { id: string; name: string; email: string | null; active: boolean };
+export type Bd = { id: string; name: string; email: string | null; active: boolean; user_id?: string | null };
 export type Creator = NewCreator & { id: string; bd_id: string | null; bd_since: string | null; created_at: string; stage: Stage; last_contact_at: string | null; next_follow_on: string | null; tt?: TtStats | null; month?: Month | null; sent?: number };
 /** From the daily records: this month so far, and the last whole month (null until the records cover one). */
 export type Month = { since: string; latest: string; paid: number; videos: number; lives: number; last: number | null };
@@ -10,7 +10,7 @@ export type Market = { nickname: string | null; range: string | null; level: num
 export type Contact = NewContact & { at: string; bd_id: string | null; logged_by: string | null };
 export type Settings = { commission_pct: number; protection_days: number; churn_penalty: number | null; templates: Partial<Templates> };
 export type Handover = { at: string; from_bd: string | null; to_bd: string | null; changed_by: string | null };
-export type AffiliateData = { creators: Creator[]; bds: Bd[]; settings: Settings; targets: Target[] };
+export type AffiliateData = { creators: Creator[]; bds: Bd[]; settings: Settings; targets: Target[]; self?: string };
 
 const COLS = "id,handle,name,category,followers,level,month_gmv,region,whatsapp,joined_on,note,bd_id,bd_since,created_at,stage,last_contact_at,next_follow_on";
 const send = (method: "POST" | "PATCH", body: unknown, prefer = "return=representation"): RequestInit => ({ method, headers: { prefer }, body: JSON.stringify(body) });
@@ -150,7 +150,7 @@ export async function setWhatsapp(creatorId: string, phone: string | null): Prom
 export async function affiliateData(): Promise<AffiliateData> {
   const [creators, bds, settings, targets] = await Promise.all([
     allCreators().then(withProfiles).then(withTikTok).then(withMonths).then(withSent),
-    supabaseRest("aos_bds?select=id,name,email,active&order=name").then((r) => r.json() as Promise<Bd[]>),
+    supabaseRest("aos_bds?select=id,name,email,active,user_id&order=name").then((r) => r.json() as Promise<Bd[]>),
     supabaseRest("aos_settings?select=commission_pct,protection_days,churn_penalty,templates&limit=1").then((r) => r.json() as Promise<Settings[]>),
     supabaseRest("aos_targets?select=bd_id,month,sales,creators,samples,posted&order=month.desc&limit=1000").then((r) => r.json() as Promise<Target[]>),
   ]);
@@ -233,6 +233,29 @@ export async function addBd(name: string, email: string | null): Promise<boolean
     if (err instanceof Error && err.message.startsWith("Supabase 409")) return false;
     throw err;
   }
+}
+
+/** The account a BD signs in with (null takes it away). False when that account is another BD's, or an admin's, or gone. */
+export async function setBdLogin(bdId: string, userId: string | null): Promise<boolean> {
+  let email: string | null = null;
+  if (userId) {
+    const [u] = (await (await supabaseRest(`app_users?id=eq.${userId}&role=eq.creator&select=email,login_email`)).json()) as { email: string | null; login_email: string | null }[];
+    if (!u) return false;
+    email = u.email ?? u.login_email;
+  }
+  try {
+    await supabaseRest(`aos_bds?id=eq.${bdId}`, send("PATCH", { user_id: userId, email }, "return=minimal"));
+    return true;
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith("Supabase 409")) return false;
+    throw err;
+  }
+}
+
+/** Whether this creator (by id or TikTok username) is that BD's. */
+export async function isMine(bdId: string, by: { id: string } | { handle: string }): Promise<boolean> {
+  const match = "id" in by ? `id=eq.${by.id}` : `handle=eq.${encodeURIComponent(by.handle)}`;
+  return ((await (await supabaseRest(`aos_creators?${match}&bd_id=eq.${bdId}&select=id`)).json()) as unknown[]).length > 0;
 }
 
 export async function setBdActive(id: string, active: boolean): Promise<void> {

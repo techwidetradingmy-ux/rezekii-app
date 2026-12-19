@@ -77,7 +77,7 @@ export async function queueMessage(bdId: string, creatorId: string, body: string
   return true;
 }
 
-export const discardDraft = (id: number) => write(`aos_wa_log?id=eq.${id}&status=eq.draft`, "PATCH", { status: "discarded" });
+export const discardDraft = (id: number, bdId: string | null = null) => write(`aos_wa_log?id=eq.${id}&status=eq.draft${bdId ? `&bd_id=eq.${bdId}` : ""}`, "PATCH", { status: "discarded" });
 
 export async function programKeyOk(key: string): Promise<boolean> {
   const s = await setup();

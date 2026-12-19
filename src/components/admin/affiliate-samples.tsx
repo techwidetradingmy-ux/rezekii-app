@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useDemo } from "@/components/demo";
 import { Search } from "@/components/admin/bits";
@@ -238,6 +239,7 @@ export function SamplesToChase({ creators, onOpen }: { creators: AffiliateData["
       .then((d: { samples: Sample[] }) => setRows(d.samples))
       .catch(() => setRows([]));
   }, []);
+  const samplesPage = usePathname().startsWith("/bd") ? "/bd/samples" : "/admin/affiliate/samples";
   const mine = new Map(creators.map((c) => [c.handle, c.id]));
   const chase = rows.filter((s) => mine.has(s.username) && (followUp(s)?.level ?? "ok") !== "ok").sort((a, b) => followUp(b)!.days - followUp(a)!.days);
   if (!chase.length) return null;
@@ -251,7 +253,7 @@ export function SamplesToChase({ creators, onOpen }: { creators: AffiliateData["
           <button type="button" className="ad-btn-ghost" onClick={() => onOpen(mine.get(s.username)!)}>Open</button>
         </div>
       ))}
-      <Link className="ad-btn-ghost" href="/admin/affiliate/samples">Open Samples</Link>
+      <Link className="ad-btn-ghost" href={samplesPage}>Open Samples</Link>
     </section>
   );
 }

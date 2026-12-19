@@ -6,6 +6,7 @@ import { Icon } from "@/components/icons";
 import { Pill } from "@/components/admin/bits";
 import { Allocation } from "@/components/admin/affiliate-allocation";
 import { TargetsCard } from "@/components/admin/affiliate-targets";
+import { BdLogin } from "@/components/admin/affiliate-login";
 import { funnelOf, myDay, reached, tierOf, TIERS } from "@/modules/affiliate/rules.ts";
 import type { AffiliateData } from "@/modules/affiliate/store.ts";
 
@@ -51,7 +52,6 @@ export function BdRanking({ data, done, post, onOpen }: Props & { onOpen: (id: s
   const bdId = query.get("bd"), assigning = query.has("assign");
   const [period, setPeriod] = useState<"month" | "all">("all");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const month = myDay().slice(0, 7);
   // A paused BD with no creators has been cancelled: it is not shown.
   const rows = data.bds.filter((b) => b.active || data.creators.some((c) => c.bd_id === b.id)).map((b, i) => {
@@ -76,7 +76,7 @@ export function BdRanking({ data, done, post, onOpen }: Props & { onOpen: (id: s
   const since = data.creators.map((c) => c.month?.since).filter((d): d is string => !!d).sort()[0];
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (await done(await post({ action: "bd", name, email }), "BD added")) { setName(""); setEmail(""); }
+    if (await done(await post({ action: "bd", name }), "BD added")) setName("");
   };
   const when = period === "all" ? "All time" : "This month";
   if (bdId || assigning) return <Allocation key={bdId ?? "assign"} data={data} done={done} post={post} bdId={bdId} onBack={() => go("")} onAssign={() => go("?assign=1")} onOpen={onOpen} />;
@@ -126,15 +126,16 @@ export function BdRanking({ data, done, post, onOpen }: Props & { onOpen: (id: s
         <header><b>BD Team</b><span>Tap a name to see their creators</span></header>
         <div className="v2-tablewrap">
           <table className="v2-table ad-table">
-            <thead><tr><th>BD</th><th className="num">Creators</th><th className="num">Contacted this month</th><th className="num">Posted</th><th className="num">Sales target</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th>BD</th><th className="num">Creators</th><th className="num">Contacted this month</th><th className="num">Posted</th><th className="num">Sales target</th><th>Sign-in</th><th>Status</th><th /></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td><button type="button" className="aos-bdlink" onClick={() => go(`?bd=${r.id}`)}>{r.b.name}</button>{r.b.email && <div className="v2-small">{r.b.email}</div>}</td>
+                  <td><button type="button" className="aos-bdlink" onClick={() => go(`?bd=${r.id}`)}>{r.b.name}</button></td>
                   <td className="num">{got(r.creators)}</td>
                   <td className="num">{got(r.outreach)}</td>
                   <td className="num">{got(r.posted)}</td>
                   <td className="num">{r.goal ? `${Math.floor((r.sold / r.goal) * 100)}%` : "—"}</td>
+                  <td><BdLogin bd={r.b} done={done} post={post} /></td>
                   <td><Pill tone={r.b.active ? "ok" : "mute"}>{r.b.active ? "Active" : "Paused"}</Pill></td>
                   <td><button type="button" className="ad-btn-ghost" onClick={async () => void done(await post({ action: "bd-active", bdId: r.b.id, active: !r.b.active }), r.b.active ? "BD paused" : "BD active")}>{r.b.active ? "Pause" : "Activate"}</button></td>
                 </tr>
@@ -142,10 +143,9 @@ export function BdRanking({ data, done, post, onOpen }: Props & { onOpen: (id: s
             </tbody>
           </table>
         </div>
-        <p className="aos-note">A paused BD gets no new creators; their current creators stay until you move them.</p>
+        <p className="aos-note">A BD with a sign-in opens rezekii.com/bd and sees only their own work. A paused BD can&apos;t sign in to it and gets no new creators; their creators stay until you move them.</p>
         <form className="ad-bar" onSubmit={add}>
           <input className="np-input" style={{ flex: "1 1 160px" }} required aria-label="BD name" placeholder="BD name" value={name} onChange={(e) => setName(e.target.value)} />
-          <input className="np-input" style={{ flex: "1 1 200px" }} type="email" aria-label="BD email" placeholder="Email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} />
           <button type="submit" className="ad-btn-ghost on"><Icon name="plus" size={15} /> Add BD</button>
         </form>
       </section>

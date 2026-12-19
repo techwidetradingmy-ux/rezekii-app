@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage, ttProducts, ttStats, sampleGroup, followUp, cleanTracking, topCategory, addMonths, reached, readTarget } from "./rules.ts";
+import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage, ttProducts, ttStats, sampleGroup, followUp, cleanTracking, topCategory, addMonths, reached, readTarget, bdView } from "./rules.ts";
 import { instanceOf, readSync, readWarm, logoutWanted } from "./wa-rules.ts";
 
 test("tiers follow this month's sales", () => {
@@ -142,4 +142,11 @@ test("monthly targets: empty is no target, and progress counts only that month",
   assert.equal(addMonths("2027-01", -1), "2026-12");
   const mine = [{ bd_since: "2026-11-30T17:00:00Z", sent: 2, month: { paid: 10.4, videos: 1, lives: 0 } }, { bd_since: "2026-11-01T00:00:00Z", month: null }];
   assert.deepEqual(reached(mine, "2026-12"), { sales: 10, creators: 1, samples: 2, posted: 1 });
+});
+
+test("a BD sees only their own creators and the pool without phone numbers", () => {
+  const data = { creators: [{ bd_id: "a", whatsapp: "601", note: "x" }, { bd_id: "b", whatsapp: "602", note: "y" }, { bd_id: null, whatsapp: "603", note: "z" }], bds: [{ id: "a" }, { id: "b" }], targets: [{ bd_id: "a" }, { bd_id: "b" }], settings: { churn_penalty: 5 as number | null } };
+  const got = bdView(data, "a");
+  assert.deepEqual(got.creators, [{ bd_id: "a", whatsapp: "601", note: "x" }, { bd_id: null, whatsapp: null, note: null }]);
+  assert.deepEqual([got.bds, got.targets, got.self, got.settings.churn_penalty], [[{ id: "a" }], [{ bd_id: "a" }], "a", null]);
 });

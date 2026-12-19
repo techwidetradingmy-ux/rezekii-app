@@ -51,7 +51,7 @@ const HEAD: Record<Page, [string, string, string]> = {
   Samples: ["Sample", "Tracking", "Who asked for a sample, and who still has to post."],
   WhatsApp: ["One WhatsApp", "Per BD", "Pick a BD to see its chats."],
   Settings: ["The Rules Of", "Affiliate OS", "Commission, protection days and penalty."],
-  Today: ["What To Do", "Today.", "One BD's day. BD sign-in comes later, so pick the BD here."],
+  Today: ["What To Do", "Today.", "What one BD has to do today."],
   "How It Works": ["From Stranger To", "Selling Creator.", "6 steps from first message to first sale."],
 };
 
@@ -60,12 +60,15 @@ export function LiveAffiliate() {
   const [data, setData] = useState<AffiliateData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const path = usePathname();
-  const slug = path.split("/")[3] ?? "";
-  const page: Page = SLUG[slug as keyof typeof SLUG] ?? "Overview";
+  // A BD signs in at /bd and gets the BD pages only; the manager is inside the admin menu.
+  const forBd = path === "/bd" || path.startsWith("/bd/");
+  const slug = path.split("/")[forBd ? 2 : 3] ?? "";
+  const named: Page = SLUG[slug as keyof typeof SLUG] ?? "Overview";
+  const page: Page = forBd && !BD_PAGES.includes(named) ? "Today" : named;
   const view = BD_PAGES.includes(page) ? "BD" : "Manager";
   const load = () =>
     fetch(API, { cache: "no-store" })
-      .then(async (r) => (r.ok ? setData((await r.json()) as AffiliateData) : setErr(r.status === 403 ? "Sign in with a Techwide admin account to see this page." : "Couldn't load. Please try again.")))
+      .then(async (r) => (r.ok ? setData((await r.json()) as AffiliateData) : setErr(r.status === 403 ? "This account can't open Affiliate OS. Ask your manager." : "Couldn't load. Please try again.")))
       .catch(() => setErr("Couldn't load. Please try again."));
   useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const done: Done = async (r, message) => {

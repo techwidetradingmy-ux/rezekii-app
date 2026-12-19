@@ -185,7 +185,7 @@ export function TemplatesPage({ data, done, post }: Props) {
                   <div className="aos-msg">{message}</div>
                   <div className="ad-bar">
                     <button type="button" className="ad-btn-ghost on" onClick={() => void copy(message)}><Icon name="doc" size={15} /> Copy</button>
-                    <button type="button" className="ad-btn-ghost" onClick={() => { setEditing(key); setDraft(texts[key]); }}><Icon name="edit" size={15} /> Edit</button>
+                    {!data.self && <button type="button" className="ad-btn-ghost" onClick={() => { setEditing(key); setDraft(texts[key]); }}><Icon name="edit" size={15} /> Edit</button>}
                     {unfilled(message).length > 0 && <span className="aos-note">Still to fill: {unfilled(message).join(" ")}</span>}
                   </div>
                 </>
@@ -234,6 +234,7 @@ const STEPS: [string, string, string, string, string][] = [
 ];
 
 export function Guide({ data }: { data: AffiliateData }) {
+  const base = data.self ? "/bd" : "/admin/affiliate";
   const unowned = data.creators.filter((c) => !c.bd_id).length;
   const { commission_pct: pct, protection_days: days } = data.settings;
   const card = (title: string, lines: React.ReactNode[]) => (
@@ -242,8 +243,8 @@ export function Guide({ data }: { data: AffiliateData }) {
   return (
     <>
       <div className="ad-bar">
-        <Link className="ad-btn-ghost" href="/admin/affiliate/templates">Open Templates</Link>
-        <Link className="ad-btn-ghost on" href="/admin/affiliate/pool">Start: Find Creators</Link>
+        <Link className="ad-btn-ghost" href={`${base}/templates`}>Open Templates</Link>
+        <Link className="ad-btn-ghost on" href={`${base}/pool`}>Start: Find Creators</Link>
       </div>
       <div className="aos-steps">
         {STEPS.map(([icon, name, you, creator, auto], i) => (

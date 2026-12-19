@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/app/current-user";
-import { actorName, logActivity } from "@/modules/admin/admins.ts";
-import { cleanHandle, cleanPhone, cleanTracking, COURIERS, followDays, myDay, readContact, readCreator, readImport, isMonth, readTarget, TEMPLATE_KEYS, tierOf, type TemplateKey } from "@/modules/affiliate/rules.ts";
-import { addBd, addCreators, allocation, saveSplit, affiliateData, assignCreators, contacts, claimCreator, dailyRecords, useLastMonth, history, isActiveBd, logContact, samples, saveTemplate, stageOf, saveSettings, saveTargets, saveTracking, setBdActive, setWhatsapp, tiktokDetail, updateFigures } from "@/modules/affiliate/store.ts";
+import { actorName, findAccounts, logActivity } from "@/modules/admin/admins.ts";
+import { affiliateWho } from "@/modules/affiliate/access.ts";
+import { cleanHandle, cleanPhone, cleanTracking, COURIERS, followDays, myDay, readContact, readCreator, readImport, isMonth, readTarget, bdView, BD_ACTIONS, TEMPLATE_KEYS, tierOf, type TemplateKey } from "@/modules/affiliate/rules.ts";
+import { addBd, addCreators, allocation, saveSplit, affiliateData, assignCreators, contacts, claimCreator, dailyRecords, useLastMonth, history, isActiveBd, logContact, samples, saveTemplate, stageOf, saveSettings, saveTargets, saveTracking, setBdLogin, isMine, setBdActive, setWhatsapp, tiktokDetail, updateFigures } from "@/modules/affiliate/store.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -13,41 +14,59 @@ const failed = (err: unknown) => {
   return no("Something went wrong. Please try again.", 500);
 };
 
-async function admin(req: NextRequest) {
+async function signedIn(req: NextRequest) {
   const origin = req.headers.get("origin");
   if (origin && origin !== req.nextUrl.origin) return null;
-  const user = await currentUser();
-  return user?.role === "admin" ? user : null;
+  return affiliateWho(await currentUser());
 }
 
-/** Everything on the Affiliate page, or ?creator=<id> for one creator's history, contact log and TikTok figures (admins only). */
+/** Everything on the Affiliate page, or ?creator=<id> for one creator's history, contact log and TikTok figures (admins; a BD gets only their own). */
 export async function GET(req: NextRequest) {
-  if (!(await admin(req))) return no("Admins only.", 403);
   const id = req.nextUrl.searchParams.get("creator");
   try {
-    if (req.nextUrl.searchParams.has("allocation")) return NextResponse.json(await allocation());
-    if (req.nextUrl.searchParams.has("samples")) return NextResponse.json({ samples: await samples() });
+    const who = await signedIn(req);
+    if (!who) return no("Admins only.", 403);
+    const self = who.bdId;
+    if (req.nextUrl.searchParams.has("allocation")) return self ? no("Managers only.", 403) : NextResponse.json(await allocation());
+    if (req.nextUrl.searchParams.has("accounts")) return self ? no("Managers only.", 403) : NextResponse.json({ accounts: await findAccounts(req.nextUrl.searchParams.get("accounts") ?? "") });
+    if (req.nextUrl.searchParams.has("samples")) {
+      const all = await samples();
+      if (!self) return NextResponse.json({ samples: all });
+      const mine = new Set(bdView(await affiliateData(), self).creators.filter((c) => c.bd_id).map((c) => c.handle));
+      return NextResponse.json({ samples: all.filter((s) => mine.has(s.username)) });
+    }
     if (id) {
       if (!UUID.test(id)) return no("Which creator?");
+      if (self && !(await isMine(self, { id }))) return no("That creator isn't yours.", 403);
       // TikTok figures that fail to load leave the log and history usable.
       const [log, talk, tiktok, daily] = await Promise.all([history(id), contacts(id), tiktokDetail(id).catch(() => null), dailyRecords(id).catch(() => null)]);
       return NextResponse.json({ history: log, contacts: talk, tiktok, daily });
     }
-    return NextResponse.json(await affiliateData());
+    const data = await affiliateData();
+    return NextResponse.json(self ? bdView(data, self) : data);
   } catch (err) {
     return failed(err);
   }
 }
 
-/** One change: { action: "add" | "import" | "assign" | "bd" | "bd-active" | "settings" | "contact" | "send" | "template" | "whatsapp", ... } (admins only). */
+/** One change: { action: "add" | "import" | "assign" | "bd" | "bd-active" | "settings" | "contact" | "send" | "template" | "whatsapp", ... } (admins; a BD only BD_ACTIONS on their own). */
 export async function POST(req: NextRequest) {
-  const user = await admin(req);
-  if (!user) return no("Admins only.", 403);
-  const by = actorName(user.email);
+  const who = await signedIn(req).catch(() => null);
+  if (!who) return no("Admins only.", 403);
+  const by = actorName(who.user.email), self = who.bdId;
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-  const bdId = typeof b.bdId === "string" && b.bdId ? b.bdId : null;
+  // A BD always acts as themselves, and adds new creators to the pool only.
+  let bdId = typeof b.bdId === "string" && b.bdId ? b.bdId : null;
+  if (self) bdId = b.action === "add" ? null : self;
   if (bdId && !UUID.test(bdId)) return no("Which BD?");
   try {
+    if (self) {
+      const action = String(b.action);
+      if (!BD_ACTIONS.includes(action)) return no("Managers only.", 403);
+      const id = String(b.id ?? "");
+      if (["contact", "whatsapp"].includes(action) && !(UUID.test(id) && (await isMine(self, { id })))) return no("That creator isn't yours.", 403);
+      if (action === "track" && !(await isMine(self, { handle: cleanHandle(b.username) ?? "" }))) return no("That creator isn't yours.", 403);
+    }
     if (bdId && ["add", "import", "assign", "send"].includes(String(b.action)) && !(await isActiveBd(bdId))) return no("That BD is paused or no longer there.", 409);
     if (b.action === "add") {
       const got = readCreator((b.creator ?? {}) as Record<string, unknown>);
@@ -159,6 +178,13 @@ export async function POST(req: NextRequest) {
       if (!name) return no("Enter the BD's name.");
       if (!(await addBd(name, String(b.email ?? "").trim().slice(0, 120) || null))) return no("A BD with that name is already there.", 409);
       await logActivity(by, "Creators", `Affiliate OS: added BD ${name}`);
+      return NextResponse.json({ ok: true });
+    }
+    if (b.action === "bd-login") {
+      const userId = typeof b.userId === "string" && b.userId ? b.userId : null;
+      if (!bdId || (userId && !UUID.test(userId))) return no("Which account?");
+      if (!(await setBdLogin(bdId, userId))) return no("That account is an admin, already another BD's, or gone.", 409);
+      await logActivity(by, "Creators", `Affiliate OS: ${userId ? "gave a BD a sign-in" : "removed a BD's sign-in"}`);
       return NextResponse.json({ ok: true });
     }
     if (b.action === "bd-active") {
