@@ -6,19 +6,18 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { useDemo } from "@/components/demo";
 import { Sheet } from "@/components/ui";
-import { CreatorDetail, MyCreators, TODO } from "@/components/admin/affiliate-creator";
-import { AffiliateOverview, Ring, Tone as ToneCard } from "@/components/admin/affiliate-overview";
+import { CreatorDetail, MyCreators } from "@/components/admin/affiliate-creator";
+import { AffiliateOverview } from "@/components/admin/affiliate-overview";
 import { BdRanking } from "@/components/admin/affiliate-ranking";
 import { DataAndApi } from "@/components/admin/affiliate-data";
-import { Samples, SamplesToChase } from "@/components/admin/affiliate-samples";
+import { Samples } from "@/components/admin/affiliate-samples";
 import { TierBoard } from "@/components/admin/affiliate-tiers";
 import { WhatsApp } from "@/components/admin/affiliate-whatsapp";
 import "@/components/admin/affiliate.css";
 import { Guide, Pool, TemplatesPage } from "@/components/admin/affiliate-bd";
-import { MyMonth } from "@/components/admin/affiliate-targets";
 import { Pill, Search, type Tone } from "@/components/admin/bits";
 import { day, when } from "@/components/admin/live-lists";
-import { IMPORT_COLUMNS, myDay, readImport, STAGE_NAME, TIERS, tierOf, todoFor, type Tier, type Todo } from "@/modules/affiliate/rules.ts";
+import { IMPORT_COLUMNS, myDay, readImport, STAGE_NAME, TIERS, tierOf, type Tier } from "@/modules/affiliate/rules.ts";
 import { kalodataCsv, readSheet } from "@/modules/affiliate/xlsx.ts";
 import type { AffiliateData, Creator } from "@/modules/affiliate/store.ts";
 
@@ -38,9 +37,9 @@ async function post(body: Record<string, unknown>): Promise<Reply> {
 }
 type Done = (r: Reply, message: string) => Promise<boolean>;
 
-const SLUG = { "": "Overview", ranking: "BD Ranking", list: "Affiliates", team: "BD Ranking", today: "Today", mine: "My Creators", whatsapp: "WhatsApp", samples: "Samples", pool: "Pool & Links", templates: "Templates", guide: "How It Works" } as const;
+const SLUG = { "": "Overview", ranking: "BD Ranking", list: "Affiliates", team: "BD Ranking", today: "My Creators", mine: "My Creators", whatsapp: "WhatsApp", samples: "Samples", pool: "Pool & Links", templates: "Templates", guide: "How It Works" } as const;
 type Page = (typeof SLUG)[keyof typeof SLUG];
-const BD_PAGES: Page[] = ["Today", "My Creators", "WhatsApp", "Samples", "Pool & Links", "Templates", "How It Works"];
+const BD_PAGES: Page[] = ["My Creators", "WhatsApp", "Samples", "Pool & Links", "Templates", "How It Works"];
 /** Heading in two halves (the second is green), then one plain line. */
 const HEAD: Record<Page, [string, string, string]> = {
   Overview: ["How The Whole Team", "Is Doing", "See every BD, every creator and where they get stuck."],
@@ -51,7 +50,6 @@ const HEAD: Record<Page, [string, string, string]> = {
   Templates: ["Ready Messages.", "One Tap To Copy.", "T1 to T5 for every step."],
   Samples: ["Sample", "Tracking", "Who asked for a sample, and who still has to post."],
   WhatsApp: ["One WhatsApp", "Per BD", "Pick a BD to see its chats."],
-  Today: ["What To Do", "Today.", "One BD's day. BD sign-in comes later, so pick the BD here."],
   "How It Works": ["From Stranger To", "Selling Creator.", "6 steps from first message to first sale."],
 };
 
@@ -111,7 +109,6 @@ export function LiveAffiliate() {
             {page === "Overview" && <AffiliateOverview data={data} />}
             {page === "BD Ranking" && <BdRanking data={data} done={done} post={post} onOpen={show} />}
             {page === "Affiliates" && <Creators key={fresh} data={data} done={done} onOpen={show} />}
-            {page === "Today" && <Today data={data} onOpen={show} />}
             {page === "My Creators" && <MyCreators data={data} onOpen={show} />}
             {page === "WhatsApp" && <WhatsApp data={data} onOpen={show} />}
             {page === "Samples" && <Samples data={data} done={done} post={post} onOpen={show} />}
@@ -345,60 +342,5 @@ function ImportSheet({ data, done, onClose }: { data: AffiliateData; done: Done;
         )}
       </div>
     </Sheet>
-  );
-}
-
-/** One BD's day: what is due, where their creators are, and how many wait in the pool. */
-function Today({ data, onOpen }: { data: AffiliateData; onOpen: (id: string) => void }) {
-  const active = data.bds.filter((b) => b.active);
-  const [picked, setPicked] = useState("");
-  const bd = active.find((b) => b.id === picked) ?? active[0];
-  if (!bd) return <p className="v2-muted">No active BD yet. Add one under Manager, BD Ranking.</p>;
-  const mine = data.creators.filter((c) => c.bd_id === bd.id);
-  const todos = mine.map((c) => ({ c, todo: todoFor(c, data.settings.protection_days) }));
-  const due = (Object.keys(TODO) as Todo[]).flatMap((kind) => todos.filter((t) => t.todo === kind));
-  const contacted = mine.filter((c) => c.last_contact_at && myDay(new Date(c.last_contact_at)) === myDay()).length;
-  const at = (...stages: string[]) => mine.filter((c) => stages.includes(c.stage)).length;
-  const got = (v: number) => (v ? num(v) : "—");
-  const unowned = data.creators.filter((c) => !c.bd_id).length;
-  return (
-    <>
-      <div className="ad-bar">
-        <select className="np-input" style={{ width: "auto" }} aria-label="BD" value={bd.id} onChange={(e) => setPicked(e.target.value)}>
-          {active.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
-        <span className="v2-small"><b>{mine.length}</b> creators, <b>{due.length}</b> to do today</span>
-      </div>
-      <MyMonth key={bd.id} data={data} bdId={bd.id} />
-      <section className="aos-card">
-        <div className="aos-rings">
-          <Ring label="Contacted today" value={got(contacted)} />
-          <Ring label="Samples" value={got(at("sample", "showcase"))} />
-          <Ring label="Videos" value={got(at("video", "sale"))} />
-          <Ring label="Sales (RM)" value="—" />
-        </div>
-      </section>
-      <div className="aos-grid4">
-        <ToneCard tone="amber" tag="Sample requested" value={got(at("sample"))} note="Approve in Partner Center" />
-        <ToneCard tone="purple" tag="In showcase" value={got(at("showcase"))} note="Added our product" />
-        <ToneCard tone="red" tag="No video yet" value={got(todos.filter((t) => t.todo === "risk").length)} note={`Past ${data.settings.protection_days} days`} />
-        <ToneCard tone="green" tag="Video done" value={got(at("video", "sale"))} note="Video or LIVE" />
-      </div>
-      <SamplesToChase creators={mine} onOpen={onOpen} />
-      <div className="aos-two">
-        <section className="aos-card">
-          <header><b>Do Next</b><span>{due.length} waiting</span></header>
-          {due.slice(0, PAGE).map(({ c, todo }) => (
-            <div key={c.id} className="aos-row">
-              <span className="aos-av">{tierOf(c.month_gmv, c.joined_on) ?? "·"}</span>
-              <div><b>@{c.handle}</b><small>{[...new Set([todo && TODO[todo].name, STAGE_NAME[c.stage], c.category].filter(Boolean))].join(" · ")}</small></div>
-              <button type="button" className="ad-btn-ghost" onClick={() => onOpen(c.id)}>Open</button>
-            </div>
-          ))}
-          {!due.length && <p className="v2-muted">{mine.length ? "Nothing due today." : "No creators assigned to this BD yet."}</p>}
-        </section>
-        <ToneCard tone="dark" tag="Find new creators" value={got(unowned)} note="Creators in the pool with no BD yet" />
-      </div>
-    </>
   );
 }

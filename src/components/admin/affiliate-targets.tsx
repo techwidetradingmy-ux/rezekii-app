@@ -57,7 +57,7 @@ export function TargetsCard({ data, done, post, bds }: Props & { bds: Bd[] }) {
   );
 }
 
-/** This month against its targets, at the top of a BD's Today page. Real records only. */
+/** This month against its targets, at the top of a BD's My Creators page. Real records only. */
 export function MyMonth({ data, bdId }: { data: AffiliateData; bdId: string }) {
   const today = myDay(), month = today.slice(0, 7);
   const target = data.targets.find((t) => t.bd_id === bdId && t.month === month);

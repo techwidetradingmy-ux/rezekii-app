@@ -229,7 +229,7 @@ function Parcel({ sample, save, message, phone }: ParcelProps) {
   );
 }
 
-/** On Today: this BD's delivered samples that are due soon or late. Handled on the Samples page. */
+/** On My Creators: this BD's delivered samples that are due soon or late. Handled on the Samples page. */
 export function SamplesToChase({ creators, onOpen }: { creators: AffiliateData["creators"]; onOpen: (id: string) => void }) {
   const [rows, setRows] = useState<Sample[]>([]);
   useEffect(() => {

@@ -7,7 +7,8 @@ import { useDemo } from "@/components/demo";
 import { Pill, Search, type Tone } from "@/components/admin/bits";
 import { day, when } from "@/components/admin/live-lists";
 import { followDays, myDay, sampleGroup, STAGE_NAME, STAGES, TIERS, tierOf, todoFor, type Stage, type Tier, type Todo, type TtProduct } from "@/modules/affiliate/rules.ts";
-import { DayBadge } from "@/components/admin/affiliate-samples";
+import { DayBadge, SamplesToChase } from "@/components/admin/affiliate-samples";
+import { MyMonth } from "@/components/admin/affiliate-targets";
 import type { AffiliateData, Contact, Creator, Handover, Market, Track } from "@/modules/affiliate/store.ts";
 
 const API = "/api/v2/admin/affiliate";
@@ -292,7 +293,7 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
 /** Brings the marked row to the middle of the screen. Kept outside the component so it runs once, not on every render. */
 const intoView = (row: HTMLTableRowElement | null) => row?.scrollIntoView({ block: "center" });
 
-/** One BD's creators with the figures side by side. */
+/** One BD's page: the month, what is due today, and everyone they look after. */
 export function MyCreators({ data, onOpen }: { data: AffiliateData; onOpen: (id: string) => void }) {
   const active = data.bds.filter((b) => b.active);
   // Arriving from a BD name on the Affiliates list: that BD is picked and the creator is marked.
@@ -306,10 +307,15 @@ export function MyCreators({ data, onOpen }: { data: AffiliateData; onOpen: (id:
   const mine = data.creators.filter((c) => c.bd_id === bd.id);
   const find = q.trim().replace(/^@/, "").toLowerCase();
   const tiers = TIERS.map((t) => [t, mine.filter((c) => tierOf(c.month_gmv, c.joined_on) === t).length] as const).filter(([, n]) => n);
+  const todos = new Map(mine.map((c) => [c.id, todoFor(c, data.settings.protection_days)]));
+  const order = Object.keys(TODO) as Todo[];
+  const due = mine.filter((c) => todos.get(c.id)).length;
+  const contacted = mine.filter((c) => c.last_contact_at && myDay(new Date(c.last_contact_at)) === myDay()).length;
+  const unowned = data.creators.filter((c) => !c.bd_id).length;
   const shown = mine
     .filter((c) => !find || `${c.handle} ${c.name ?? ""}`.toLowerCase().includes(find))
-    .filter((c) => !chip || (chip === "wa" ? !!c.whatsapp : chip === "tt" ? !c.whatsapp : tierOf(c.month_gmv, c.joined_on) === chip))
-    .sort((a, b) => (b.tt?.paid ?? -1) - (a.tt?.paid ?? -1));
+    .filter((c) => !chip || (chip === "todo" ? !!todos.get(c.id) : chip === "wa" ? !!c.whatsapp : chip === "tt" ? !c.whatsapp : tierOf(c.month_gmv, c.joined_on) === chip))
+    .sort((a, b) => (chip === "todo" ? order.indexOf(todos.get(a.id)!) - order.indexOf(todos.get(b.id)!) : 0) || (b.tt?.paid ?? -1) - (a.tt?.paid ?? -1));
   const total = mine.reduce((n, c) => n + (c.tt?.paid ?? 0), 0);
   return (
     <>
@@ -317,18 +323,21 @@ export function MyCreators({ data, onOpen }: { data: AffiliateData; onOpen: (id:
         <select className="np-input" style={{ width: "auto" }} aria-label="BD" value={bd.id} onChange={(e) => setPicked(e.target.value)}>
           {active.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
+        <span className="v2-small"><b>{mine.length}</b> creators, <b>{due}</b> to do today, <b>{num(unowned)}</b> in the pool with no BD</span>
       </div>
+      <MyMonth key={bd.id} data={data} bdId={bd.id} />
       <div className="aos-kpis">
         <Kpi label="My creators" value={num(mine.length)} note={tiers.length ? tiers.map(([t, n]) => `${t} ${n}`).join(" · ") : "No tier yet"} />
         <Kpi label="Sales via us" value={rm(total)} note="All time, our campaigns" />
-        <Kpi label="Contacted" value={`${mine.filter((c) => c.last_contact_at).length} / ${mine.length}`} />
+        <Kpi label="Contacted" value={`${mine.filter((c) => c.last_contact_at).length} / ${mine.length}`} note={`${contacted} today`} />
         <Kpi label="WhatsApp saved" value={`${mine.filter((c) => c.whatsapp).length} / ${mine.length}`} />
       </div>
+      <SamplesToChase creators={mine} onOpen={onOpen} />
       <div className="ad-bar">
         <Search value={q} onChange={setQ} placeholder="Search username or name" />
       </div>
       <div className="aos-chips">
-        {[["", "All"], ...TIERS.map((t) => [t, t]), ["wa", "WhatsApp"], ["tt", "TikTok"]].map(([k, label]) => (
+        {[["", "All"], ["todo", `To do today ${due}`], ...TIERS.map((t) => [t, t]), ["wa", "WhatsApp"], ["tt", "TikTok"]].map(([k, label]) => (
           <button key={k} type="button" data-first={k === "wa" || undefined} aria-pressed={chip === k} className={chip === k ? "on" : ""} onClick={() => setChip(k)}>{label}</button>
         ))}
       </div>
@@ -338,7 +347,7 @@ export function MyCreators({ data, onOpen }: { data: AffiliateData; onOpen: (id:
             <thead><tr><th>Creator</th><th>Tier</th><th>Stage</th><th className="num">Sales via us</th><th className="num">Videos</th><th className="num">Followers</th><th>Contact</th><th>Last contact</th><th>Next step</th></tr></thead>
             <tbody>
               {shown.map((c) => {
-                const todo = todoFor(c, data.settings.protection_days);
+                const todo = todos.get(c.id);
                 return (
                   <tr key={c.id} className={`click${c.id === at ? " aos-at" : ""}`} ref={c.id === at ? intoView : undefined} onClick={() => onOpen(c.id)}>
                     <td><b>@{c.handle}</b><div className="v2-small">{c.tt?.topShop ?? c.name ?? ""}</div></td>
