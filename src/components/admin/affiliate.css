@@ -253,8 +253,7 @@
 .aos-wa-chat small, .aos-wa-head small { display: block; color: var(--muted); font-size: 12px; }
 .aos-wa-chat em { margin-left: auto; font-style: normal; font-weight: 800; font-size: 12px; color: #007a47; }
 .aos-wa-face { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #d6f5e6; color: #007a47; font-weight: 800; }
-.aos-wa-title .aos-wa-who { display: inline-flex; align-items: center; gap: 10px; margin: 10px 0 0; padding: 8px 20px 8px 16px; border-radius: 99px; background: #fff; border: 1px solid rgba(0, 192, 115, .3); box-shadow: 0 4px 14px rgba(0, 122, 71, .1); color: #0d1117; font-size: 22px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
-.aos-wa-title .aos-wa-who::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #00c073; box-shadow: 0 0 0 4px rgba(0, 192, 115, .18); }
+.aos-wa-title .aos-wa-who { margin: 8px 0 0; color: #4b5563; font-size: clamp(21px, 3.2vw, 28px); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
 .aos-wa-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; overflow-y: auto; background: radial-gradient(60% 60% at 50% 30%, rgba(0, 192, 115, .13), transparent), #f7fdfa; }
 .aos-wa-empty h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
 .aos-wa-empty h2 span { color: #00c073; }
