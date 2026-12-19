@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Icon } from "@/components/icons";
 import { Pill } from "@/components/admin/bits";
 import { Allocation } from "@/components/admin/affiliate-allocation";
-import { funnelOf, myDay, tierOf, TIERS } from "@/modules/affiliate/rules.ts";
+import { TargetsCard } from "@/components/admin/affiliate-targets";
+import { funnelOf, myDay, reached, tierOf, TIERS } from "@/modules/affiliate/rules.ts";
 import type { AffiliateData } from "@/modules/affiliate/store.ts";
 
 type Reply = { error?: string };
@@ -58,6 +59,7 @@ export function BdRanking({ data, done, post, onOpen }: Props & { onOpen: (id: s
     return {
       b, id: b.id, name: b.name, colour: COLOURS[i % COLOURS.length],
       creators: mine.length, posted: funnelOf(mine).posted,
+      sold: reached(mine, month).sales, goal: Number(data.targets.find((t) => t.bd_id === b.id && t.month === month)?.sales ?? 0),
       outreach: mine.filter((c) => c.last_contact_at && myDay(new Date(c.last_contact_at)).startsWith(month)).length,
       videos: mine.reduce((n, c) => n + ((period === "all" ? c.tt?.videos : c.month?.videos) ?? 0), 0),
       sales: Math.round(mine.reduce((n, c) => n + ((period === "all" ? c.tt?.paid : c.month?.paid) ?? 0), 0)),
@@ -119,11 +121,12 @@ export function BdRanking({ data, done, post, onOpen }: Props & { onOpen: (id: s
           </div>
         </>
       )}
+      {!!rows.length && <TargetsCard data={data} done={done} post={post} bds={rows.filter((r) => r.b.active).map((r) => r.b)} />}
       <section className="aos-card v2-stack" style={{ gap: 12 }}>
         <header><b>BD Team</b><span>Tap a name to see their creators</span></header>
         <div className="v2-tablewrap">
           <table className="v2-table ad-table">
-            <thead><tr><th>BD</th><th className="num">Creators</th><th className="num">Contacted this month</th><th className="num">Posted</th><th>Status</th><th /></tr></thead>
+            <thead><tr><th>BD</th><th className="num">Creators</th><th className="num">Contacted this month</th><th className="num">Posted</th><th className="num">Sales target</th><th>Status</th><th /></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
@@ -131,6 +134,7 @@ export function BdRanking({ data, done, post, onOpen }: Props & { onOpen: (id: s
                   <td className="num">{got(r.creators)}</td>
                   <td className="num">{got(r.outreach)}</td>
                   <td className="num">{got(r.posted)}</td>
+                  <td className="num">{r.goal ? `${Math.floor((r.sold / r.goal) * 100)}%` : "—"}</td>
                   <td><Pill tone={r.b.active ? "ok" : "mute"}>{r.b.active ? "Active" : "Paused"}</Pill></td>
                   <td><button type="button" className="ad-btn-ghost" onClick={async () => void done(await post({ action: "bd-active", bdId: r.b.id, active: !r.b.active }), r.b.active ? "BD paused" : "BD active")}>{r.b.active ? "Pause" : "Activate"}</button></td>
                 </tr>

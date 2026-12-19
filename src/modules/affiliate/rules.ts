@@ -323,3 +323,35 @@ export function topCategory(ids: unknown, shares: unknown): string | null {
   const id = [...ranked, ...(Array.isArray(ids) ? (ids as string[]) : [])].find((c) => CAT[c]);
   return id ? CAT[id] : null;
 }
+
+/** Monthly targets per BD (owner, 19 Dec 2026). null: no target for that figure. */
+export const TARGET_KEYS = ["sales", "creators", "samples", "posted"] as const;
+export type TargetKey = (typeof TARGET_KEYS)[number];
+export const TARGET_NAME: Record<TargetKey, string> = { sales: "Sales (RM)", creators: "New creators", samples: "Samples sent", posted: "Creators posted" };
+export type Figures = Record<TargetKey, number | null>;
+export type Target = Figures & { bd_id: string; month: string };
+export const isMonth = (m: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
+export const addMonths = (month: string, n: number) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + n, 1)).toISOString().slice(0, 7);
+
+/** What was typed: empty is no target; commas are allowed. null when something isn't a number above zero. */
+export function readTarget(raw: Record<string, unknown>): Figures | null {
+  const out: Figures = { sales: null, creators: null, samples: null, posted: null };
+  for (const k of TARGET_KEYS) {
+    const typed = String(raw[k] ?? "").replace(/,/g, "").trim();
+    if (!typed) continue;
+    const v = Number(typed);
+    if (!(v > 0 && v < 100_000_000) || (k !== "sales" && !Number.isInteger(v))) return null;
+    out[k] = v;
+  }
+  return out;
+}
+
+/** What one BD's creators have reached in a month (Malaysia time). `sent` is the samples first seen shipped that month. */
+export function reached(mine: { bd_since: string | null; sent?: number; month?: { paid: number; videos: number; lives: number } | null }[], month: string): Record<TargetKey, number> {
+  return {
+    sales: Math.round(mine.reduce((n, c) => n + (c.month?.paid ?? 0), 0)),
+    creators: mine.filter((c) => c.bd_since && myDay(new Date(c.bd_since)).startsWith(month)).length,
+    samples: mine.reduce((n, c) => n + (c.sent ?? 0), 0),
+    posted: mine.filter((c) => c.month && c.month.videos + c.month.lives > 0).length,
+  };
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage, ttProducts, ttStats, sampleGroup, followUp, cleanTracking, topCategory } from "./rules.ts";
+import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage, ttProducts, ttStats, sampleGroup, followUp, cleanTracking, topCategory, addMonths, reached, readTarget } from "./rules.ts";
 import { instanceOf, readSync, readWarm, logoutWanted } from "./wa-rules.ts";
 
 test("tiers follow this month's sales", () => {
@@ -132,4 +132,14 @@ test("a log out request expires after three minutes", () => {
   assert.equal(logoutWanted("2026-12-19T09:58:00Z", now), true);
   assert.equal(logoutWanted("2026-12-19T09:56:00Z", now), false);
   assert.equal(logoutWanted(null, now), false);
+});
+
+test("monthly targets: empty is no target, and progress counts only that month", () => {
+  assert.deepEqual(readTarget({ sales: "50,000", creators: "30" }), { sales: 50000, creators: 30, samples: null, posted: null });
+  assert.equal(readTarget({ posted: "1.5" }), null);
+  assert.equal(readTarget({ sales: "-1" }), null);
+  assert.equal(addMonths("2026-12", 1), "2027-01");
+  assert.equal(addMonths("2027-01", -1), "2026-12");
+  const mine = [{ bd_since: "2026-11-30T17:00:00Z", sent: 2, month: { paid: 10.4, videos: 1, lives: 0 } }, { bd_since: "2026-11-01T00:00:00Z", month: null }];
+  assert.deepEqual(reached(mine, "2026-12"), { sales: 10, creators: 1, samples: 2, posted: 1 });
 });

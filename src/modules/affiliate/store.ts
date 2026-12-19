@@ -1,8 +1,8 @@
 import { supabaseRest } from "../../integrations/supabase/rest.ts";
-import { sampleGroup, topCategory, ttProducts, ttStats, type NewContact, type NewCreator, type Stage, type SampleGroup, type TemplateKey, type Templates, type TtProduct, type TtRow, type TtStats } from "./rules.ts";
+import { sampleGroup, topCategory, ttProducts, ttStats, type NewContact, type NewCreator, type Stage, type Figures, type Target, myDay, type SampleGroup, type TemplateKey, type Templates, type TtProduct, type TtRow, type TtStats } from "./rules.ts";
 
 export type Bd = { id: string; name: string; email: string | null; active: boolean };
-export type Creator = NewCreator & { id: string; bd_id: string | null; bd_since: string | null; created_at: string; stage: Stage; last_contact_at: string | null; next_follow_on: string | null; tt?: TtStats | null; month?: Month | null };
+export type Creator = NewCreator & { id: string; bd_id: string | null; bd_since: string | null; created_at: string; stage: Stage; last_contact_at: string | null; next_follow_on: string | null; tt?: TtStats | null; month?: Month | null; sent?: number };
 /** From the daily records: this month so far, and the last whole month (null until the records cover one). */
 export type Month = { since: string; latest: string; paid: number; videos: number; lives: number; last: number | null };
 /** What Rezekii already knows about one creator from TikTok's Creator Marketplace. */
@@ -10,7 +10,7 @@ export type Market = { nickname: string | null; range: string | null; level: num
 export type Contact = NewContact & { at: string; bd_id: string | null; logged_by: string | null };
 export type Settings = { commission_pct: number; protection_days: number; churn_penalty: number | null; templates: Partial<Templates> };
 export type Handover = { at: string; from_bd: string | null; to_bd: string | null; changed_by: string | null };
-export type AffiliateData = { creators: Creator[]; bds: Bd[]; settings: Settings };
+export type AffiliateData = { creators: Creator[]; bds: Bd[]; settings: Settings; targets: Target[] };
 
 const COLS = "id,handle,name,category,followers,level,month_gmv,region,whatsapp,joined_on,note,bd_id,bd_since,created_at,stage,last_contact_at,next_follow_on";
 const send = (method: "POST" | "PATCH", body: unknown, prefer = "return=representation"): RequestInit => ({ method, headers: { prefer }, body: JSON.stringify(body) });
@@ -127,17 +127,34 @@ export async function useLastMonth(creatorId: string): Promise<boolean> {
   return true;
 }
 
+/** Samples first seen shipped this month. Ones already on the way when records began (19 Dec 2026) have no real day, so they don't count. */
+async function withSent(creators: Creator[]): Promise<Creator[]> {
+  const start = `${myDay().slice(0, 7)}-01`;
+  const by = new Map<string, number>();
+  for (const key of (await tracks(`&seeded=is.false&or=(shipped_on.gte.${start},and(shipped_on.is.null,delivered_on.gte.${start}))`)).keys()) {
+    const name = key.split("|")[0];
+    by.set(name, (by.get(name) ?? 0) + 1);
+  }
+  return creators.map((c) => ({ ...c, sent: by.get(c.handle) ?? 0 }));
+}
+
+export async function saveTargets(month: string, rows: (Figures & { bd_id: string })[], by: string): Promise<void> {
+  const now = new Date().toISOString();
+  await supabaseRest("aos_targets?on_conflict=bd_id,month", send("POST", rows.map((r) => ({ ...r, month, updated_by: by, updated_at: now })), "resolution=merge-duplicates,return=minimal"));
+}
+
 export async function setWhatsapp(creatorId: string, phone: string | null): Promise<void> {
   await supabaseRest(`aos_creators?id=eq.${creatorId}`, send("PATCH", { whatsapp: phone }, "return=minimal"));
 }
 
 export async function affiliateData(): Promise<AffiliateData> {
-  const [creators, bds, settings] = await Promise.all([
-    allCreators().then(withProfiles).then(withTikTok).then(withMonths),
+  const [creators, bds, settings, targets] = await Promise.all([
+    allCreators().then(withProfiles).then(withTikTok).then(withMonths).then(withSent),
     supabaseRest("aos_bds?select=id,name,email,active&order=name").then((r) => r.json() as Promise<Bd[]>),
     supabaseRest("aos_settings?select=commission_pct,protection_days,churn_penalty,templates&limit=1").then((r) => r.json() as Promise<Settings[]>),
+    supabaseRest("aos_targets?select=bd_id,month,sales,creators,samples,posted&order=month.desc&limit=1000").then((r) => r.json() as Promise<Target[]>),
   ]);
-  return { creators, bds, settings: settings[0] ?? { commission_pct: 10, protection_days: 30, churn_penalty: null, templates: {} } };
+  return { creators, bds, targets, settings: settings[0] ?? { commission_pct: 10, protection_days: 30, churn_penalty: null, templates: {} } };
 }
 
 /** Adds creators, skipping any handle already in the database (their details and BD stay as they are). Returns how many were new. */

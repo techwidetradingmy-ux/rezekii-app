@@ -14,6 +14,7 @@ import { TierBoard } from "@/components/admin/affiliate-tiers";
 import { WhatsApp } from "@/components/admin/affiliate-whatsapp";
 import "@/components/admin/affiliate.css";
 import { Guide, Pool, TemplatesPage } from "@/components/admin/affiliate-bd";
+import { MyMonth } from "@/components/admin/affiliate-targets";
 import { Pill, Search, type Tone } from "@/components/admin/bits";
 import { day, when } from "@/components/admin/live-lists";
 import { IMPORT_COLUMNS, myDay, readImport, STAGE_NAME, TIERS, tierOf, todoFor, type Tier, type Todo } from "@/modules/affiliate/rules.ts";
@@ -367,6 +368,7 @@ function Today({ data, onOpen }: { data: AffiliateData; onOpen: (id: string) => 
         </select>
         <span className="v2-small"><b>{mine.length}</b> creators, <b>{due.length}</b> to do today</span>
       </div>
+      <MyMonth key={bd.id} data={data} bdId={bd.id} />
       <section className="aos-card">
         <div className="aos-rings">
           <Ring label="Contacted today" value={got(contacted)} />

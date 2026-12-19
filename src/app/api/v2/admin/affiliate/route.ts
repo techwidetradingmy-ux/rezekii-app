@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/app/current-user";
 import { actorName, logActivity } from "@/modules/admin/admins.ts";
-import { cleanHandle, cleanPhone, cleanTracking, COURIERS, followDays, myDay, readContact, readCreator, readImport, TEMPLATE_KEYS, tierOf, type TemplateKey } from "@/modules/affiliate/rules.ts";
-import { addBd, addCreators, allocation, saveSplit, affiliateData, assignCreators, contacts, claimCreator, dailyRecords, useLastMonth, history, isActiveBd, logContact, samples, saveTemplate, stageOf, saveSettings, saveTracking, setBdActive, setWhatsapp, tiktokDetail, updateFigures } from "@/modules/affiliate/store.ts";
+import { cleanHandle, cleanPhone, cleanTracking, COURIERS, followDays, myDay, readContact, readCreator, readImport, isMonth, readTarget, TEMPLATE_KEYS, tierOf, type TemplateKey } from "@/modules/affiliate/rules.ts";
+import { addBd, addCreators, allocation, saveSplit, affiliateData, assignCreators, contacts, claimCreator, dailyRecords, useLastMonth, history, isActiveBd, logContact, samples, saveTemplate, stageOf, saveSettings, saveTargets, saveTracking, setBdActive, setWhatsapp, tiktokDetail, updateFigures } from "@/modules/affiliate/store.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -137,6 +137,21 @@ export async function POST(req: NextRequest) {
       if (courier && !Object.hasOwn(COURIERS, courier)) return no("Which courier?");
       if (tracking === null) return no("A tracking number has only letters, numbers and dashes.");
       await saveTracking(username, productId, courier || null, tracking || null, by);
+      return NextResponse.json({ ok: true });
+    }
+    if (b.action === "targets") {
+      const month = String(b.month ?? "");
+      const list = (Array.isArray(b.rows) ? b.rows.slice(0, 100) : []) as Record<string, unknown>[];
+      if (!isMonth(month) || !list.length) return no("Nothing to save.");
+      const rows = [];
+      for (const r of list) {
+        const id = String(r.bdId ?? ""), figures = readTarget(r);
+        if (!UUID.test(id)) return no("Which BD?");
+        if (!figures) return no("A target is a number above zero, or empty. Only sales may have decimals.");
+        rows.push({ bd_id: id, ...figures });
+      }
+      await saveTargets(month, rows, by);
+      await logActivity(by, "Creators", `Affiliate OS: saved BD targets for ${month}`);
       return NextResponse.json({ ok: true });
     }
     if (b.action === "bd") {
