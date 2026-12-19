@@ -143,9 +143,10 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
       <header className="aos-wa-title">
         <div>
           <div className="aos-eye">BD view</div>
-          <h1>{warming ? <>Warm <span>Up</span></> : <>{bd.name} <span>WhatsApp</span></>}</h1>
+          <h1>{warming ? <>Warm <span>Up</span></> : <>Whats<span>App</span></>}</h1>
+          {!warming && <p className="aos-sub">{bd.name}</p>}
         </div>
-        {!data.self && <button type="button" className={warming ? "ad-btn-ghost" : "aos-wa-warm"} onClick={() => { setWarming(!warming); setCreatorId(""); clear(); }}>{warming ? "← Back to chats" : "🔥 Warm Up"}</button>}
+        <button type="button" className={warming ? "ad-btn-ghost" : "aos-wa-warm"} onClick={() => { setWarming(!warming); setCreatorId(""); clear(); }}>{warming ? "← Back to chats" : "🔥 Warm Up"}</button>
       </header>
       <div className="aos-wa-bds" role="tablist" aria-label="BD">
         {active.map((b, i) => (
@@ -170,7 +171,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
           ) : (
             <label className="aos-wa-switch"><input type="checkbox" checked={!!numberOf(bd.id)?.drafts} disabled={busy} onChange={(e) => void post({ action: "drafts", on: e.target.checked })} />Reply drafts</label>
           )}
-          {!data.self && stop}
+          {stop}
           {!warming && <button type="button" className="ad-btn-ghost" disabled={busy || leaving || !wa?.online} onClick={logout}>{leaving ? "Logging out…" : "Log out"}</button>}
         </div>
       )}

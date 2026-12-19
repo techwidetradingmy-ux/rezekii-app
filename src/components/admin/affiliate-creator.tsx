@@ -136,11 +136,11 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
             <p>{[name, c.bd_id ? `BD: ${who(c.bd_id)}` : "No BD", c.last_contact_at ? `Last contact ${day(c.last_contact_at)}` : "Not contacted yet"].filter(Boolean).join(" · ")}</p>
           </div>
           <div className="ad-bar">
-            {!data.self && <select className="np-input" style={{ width: "auto" }} aria-label="Assign to BD" value="" disabled={busy} onChange={(e) => e.target.value && void assign(e.target.value)}>
+            <select className="np-input" style={{ width: "auto" }} aria-label="Assign to BD" value="" disabled={busy} onChange={(e) => e.target.value && void assign(e.target.value)}>
               <option value="">{c.bd_id ? "Change BD" : "Assign BD"}</option>
               {data.bds.filter((b) => b.active && b.id !== c.bd_id).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               {c.bd_id && <option value="none">Nobody</option>}
-            </select>}
+            </select>
             <a className="ad-btn-ghost" href={`https://www.tiktok.com/@${c.handle}`} target="_blank" rel="noreferrer">Open TikTok</a>
             {c.whatsapp
               ? <a className="ad-btn-ghost" href={`https://wa.me/${c.whatsapp}`} target="_blank" rel="noreferrer">Open WhatsApp</a>
@@ -178,7 +178,7 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
                 {bars.map((b) => <i key={b.day} title={`${day(b.day)}: ${rm(b.sales)}`} style={{ height: `${Math.max((b.sales / top) * 100, 3)}%` }} />)}
               </div>
             )}
-            {!data.self && suggested && suggested !== now && <button type="button" className="ad-btn-ghost on" disabled={busy} onClick={() => void useMonth()}>Use last month&apos;s sales (tier {suggested})</button>}
+            {suggested && suggested !== now && <button type="button" className="ad-btn-ghost on" disabled={busy} onClick={() => void useMonth()}>Use last month&apos;s sales (tier {suggested})</button>}
           </>
         )}
       </section>

@@ -37,7 +37,7 @@ async function post(body: Record<string, unknown>): Promise<Reply> {
 }
 type Done = (r: Reply, message: string) => Promise<boolean>;
 
-const SLUG = { "": "Overview", ranking: "BD Ranking", list: "Affiliates", team: "BD Ranking", settings: "Settings", today: "Today", mine: "My Creators", whatsapp: "WhatsApp", samples: "Samples", pool: "Pool & Links", templates: "Templates", guide: "How It Works" } as const;
+const SLUG = { "": "Overview", ranking: "BD Ranking", list: "Affiliates", team: "BD Ranking", today: "Today", mine: "My Creators", whatsapp: "WhatsApp", samples: "Samples", pool: "Pool & Links", templates: "Templates", guide: "How It Works" } as const;
 type Page = (typeof SLUG)[keyof typeof SLUG];
 const BD_PAGES: Page[] = ["Today", "My Creators", "WhatsApp", "Samples", "Pool & Links", "Templates", "How It Works"];
 /** Heading in two halves (the second is green), then one plain line. */
@@ -50,8 +50,7 @@ const HEAD: Record<Page, [string, string, string]> = {
   Templates: ["Ready Messages.", "One Tap To Copy.", "T1 to T5 for every step."],
   Samples: ["Sample", "Tracking", "Who asked for a sample, and who still has to post."],
   WhatsApp: ["One WhatsApp", "Per BD", "Pick a BD to see its chats."],
-  Settings: ["The Rules Of", "Affiliate OS", "Commission, protection days and penalty."],
-  Today: ["What To Do", "Today.", "What one BD has to do today."],
+  Today: ["What To Do", "Today.", "One BD's day. BD sign-in comes later, so pick the BD here."],
   "How It Works": ["From Stranger To", "Selling Creator.", "6 steps from first message to first sale."],
 };
 
@@ -60,15 +59,12 @@ export function LiveAffiliate() {
   const [data, setData] = useState<AffiliateData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const path = usePathname();
-  // A BD signs in at /bd and gets the BD pages only; the manager is inside the admin menu.
-  const forBd = path === "/bd" || path.startsWith("/bd/");
-  const slug = path.split("/")[forBd ? 2 : 3] ?? "";
-  const named: Page = SLUG[slug as keyof typeof SLUG] ?? "Overview";
-  const page: Page = forBd && !BD_PAGES.includes(named) ? "Today" : named;
+  const slug = path.split("/")[3] ?? "";
+  const page: Page = SLUG[slug as keyof typeof SLUG] ?? "Overview";
   const view = BD_PAGES.includes(page) ? "BD" : "Manager";
   const load = () =>
     fetch(API, { cache: "no-store" })
-      .then(async (r) => (r.ok ? setData((await r.json()) as AffiliateData) : setErr(r.status === 403 ? "This account can't open Affiliate OS. Ask your manager." : "Couldn't load. Please try again.")))
+      .then(async (r) => (r.ok ? setData((await r.json()) as AffiliateData) : setErr(r.status === 403 ? "Sign in with a Techwide admin account to see this page." : "Couldn't load. Please try again.")))
       .catch(() => setErr("Couldn't load. Please try again."));
   useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const done: Done = async (r, message) => {
@@ -121,7 +117,6 @@ export function LiveAffiliate() {
             {page === "Pool & Links" && <Pool data={data} done={done} post={post} />}
             {page === "Templates" && <TemplatesPage data={data} done={done} post={post} />}
             {page === "How It Works" && <><Guide data={data} /><DataAndApi /></>}
-            {page === "Settings" && <Rules data={data} done={done} />}
           </div>
         )}
       </div>
@@ -402,26 +397,5 @@ function Today({ data, onOpen }: { data: AffiliateData; onOpen: (id: string) => 
         <ToneCard tone="dark" tag="Find new creators" value={got(unowned)} note="Creators in the pool with no BD yet" />
       </div>
     </>
-  );
-}
-
-function Rules({ data, done }: { data: AffiliateData; done: Done }) {
-  const [commission, setCommission] = useState(String(data.settings.commission_pct));
-  const [days, setDays] = useState(String(data.settings.protection_days));
-  const [penalty, setPenalty] = useState(data.settings.churn_penalty === null ? "" : String(data.settings.churn_penalty));
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await done(await post({ action: "settings", commission_pct: commission, protection_days: days, churn_penalty: penalty }), "Rules saved");
-  };
-  return (
-    <section className="v2-card">
-      <form className="v2-stack" style={{ gap: 12, maxWidth: 360 }} onSubmit={save}>
-        <label className="v2-small">Commission (%)<input className="np-input" inputMode="decimal" required value={commission} onChange={(e) => setCommission(e.target.value)} /></label>
-        <label className="v2-small">Protection days (no video or LIVE, then another BD can take over)<input className="np-input" inputMode="numeric" required value={days} onChange={(e) => setDays(e.target.value)} /></label>
-        <label className="v2-small">Churn penalty (RM, only for reasons the BD controls)<input className="np-input" inputMode="decimal" placeholder="Not decided yet" value={penalty} onChange={(e) => setPenalty(e.target.value)} /></label>
-        <button type="submit" className="ad-btn-ghost on">Save</button>
-      </form>
-      <p className="v2-small">Tiers by sales this month: S RM 100K and up, A RM 10K to 100K, B RM 1K to 10K, C under RM 1K. N: first 45 days with us. Every BD and the Manager can work and assign any tier.</p>
-    </section>
   );
 }

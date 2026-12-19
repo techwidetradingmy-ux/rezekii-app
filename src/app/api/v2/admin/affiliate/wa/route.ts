@@ -1,8 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/app/current-user";
 import { actorName } from "@/modules/admin/admins.ts";
-import { affiliateWho } from "@/modules/affiliate/access.ts";
-import { isMine } from "@/modules/affiliate/store.ts";
 import { discardDraft, queueMessage, saveWarm, setDrafts, setWarm, stopAll, waState, wantLogout, wantQr } from "@/modules/affiliate/wa.ts";
 import { readWarm } from "@/modules/affiliate/wa-rules.ts";
 
@@ -16,35 +14,31 @@ const failed = (err: unknown) => {
   return no("Something went wrong. Please try again.", 500);
 };
 
-async function signedIn(req: NextRequest) {
+async function admin(req: NextRequest) {
   const origin = req.headers.get("origin");
   if (origin && origin !== req.nextUrl.origin) return null;
-  return affiliateWho(await currentUser()).catch(() => null);
+  const user = await currentUser();
+  return user?.role === "admin" ? user : null;
 }
 
-/** ?bd=<id> and, for one chat, &creator=<id> or &peer=<bd id> (admins; a BD only their own number and creators). */
+/** ?bd=<id> and, for one chat, &creator=<id> or &peer=<bd id> (admins only). */
 export async function GET(req: NextRequest) {
-  const who = await signedIn(req);
-  if (!who) return no("Admins only.", 403);
+  if (!(await admin(req))) return no("Admins only.", 403);
   const q = req.nextUrl.searchParams;
-  const bd = who.bdId ?? id(q.get("bd"));
+  const bd = id(q.get("bd"));
   if (!bd) return no("Which BD?");
   try {
-    const state = await waState(bd, id(q.get("creator")), who.bdId ? null : id(q.get("peer")));
-    // Another BD's number, and above all its QR code, is never handed to a BD.
-    return NextResponse.json(who.bdId ? { ...state, numbers: state.numbers.filter((n) => n.bd_id === who.bdId) } : state);
+    return NextResponse.json(await waState(bd, id(q.get("creator")), id(q.get("peer"))));
   } catch (err) {
     return failed(err);
   }
 }
 
 export async function POST(req: NextRequest) {
-  const who = await signedIn(req);
-  if (!who) return no("Admins only.", 403);
-  const { user } = who;
+  const user = await admin(req);
+  if (!user) return no("Admins only.", 403);
   const b = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
-  const bd = who.bdId ?? id(b.bdId);
-  if (who.bdId && !["qr", "logout", "drafts", "send", "discard"].includes(String(b.action))) return no("Managers only.", 403);
+  const bd = id(b.bdId);
   const draft = Number.isInteger(b.draftId) ? (b.draftId as number) : null;
   try {
     if (b.action === "stop") await stopAll();
@@ -55,7 +49,7 @@ export async function POST(req: NextRequest) {
       await saveWarm(s);
     } else if (b.action === "discard") {
       if (draft === null) return no("Which draft?");
-      await discardDraft(draft, who.bdId);
+      await discardDraft(draft);
     } else if (!bd) return no("Which BD?");
     else if (b.action === "qr") await wantQr(bd);
     else if (b.action === "logout") await wantLogout(bd);
@@ -63,7 +57,6 @@ export async function POST(req: NextRequest) {
     else if (b.action === "send") {
       const creator = id(b.creatorId), body = String(b.body ?? "").trim().slice(0, 4000);
       if (!creator || !body) return no("Write a message first.");
-      if (who.bdId && !(await isMine(who.bdId, { id: creator }))) return no("That creator isn't yours.", 403);
       if (!(await queueMessage(bd, creator, body, actorName(user.email), draft))) return no("This number is not connected, or the message was already sent.");
     } else return no("Unknown action.");
     return NextResponse.json({ ok: true });

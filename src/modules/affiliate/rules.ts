@@ -355,20 +355,3 @@ export function reached(mine: { bd_since: string | null; sent?: number; month?: 
     posted: mine.filter((c) => c.month && c.month.videos + c.month.lives > 0).length,
   };
 }
-
-/** What a BD may change. Everything else is the manager's. */
-export const BD_ACTIONS = ["contact", "whatsapp", "track", "send", "add"];
-
-/**
- * What one BD gets to see: their own creators, the pool (without phone numbers or notes), and only their own BD line and targets.
- */
-export function bdView<C extends { bd_id: string | null; whatsapp: string | null; note: string | null }, B extends { id: string }, T extends { bd_id: string }, D extends { creators: C[]; bds: B[]; targets: T[]; settings: { churn_penalty: number | null } }>(data: D, bdId: string) {
-  return {
-    ...data,
-    self: bdId,
-    creators: data.creators.filter((c) => !c.bd_id || c.bd_id === bdId).map((c) => (c.bd_id ? c : { ...c, whatsapp: null, note: null })),
-    bds: data.bds.filter((b) => b.id === bdId),
-    targets: data.targets.filter((t) => t.bd_id === bdId),
-    settings: { ...data.settings, churn_penalty: null },
-  };
-}
