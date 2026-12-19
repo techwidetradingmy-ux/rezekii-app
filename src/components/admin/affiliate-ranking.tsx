@@ -17,6 +17,19 @@ const got = (v: number) => (v ? v.toLocaleString("en-MY") : "—");
 const short = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : v >= 1e4 ? `${(v / 1e3).toFixed(1)}K` : Math.round(v).toLocaleString("en-MY"));
 const COLOURS = ["#00a862", "#2563eb", "#7c3aed", "#d97706", "#0891b2", "#db2777"];
 type Entry = { id: string; name: string; colour: string; value: number };
+/** The three AI BDs keep their own colour and icon whatever order they are listed in. */
+const AGENTS = [
+  { match: /claude/i, colour: "#f97316", light: "#ffc48a", dark: "#9a3b06", icon: (
+    <svg viewBox="0 0 40 40"><path fill="#fff" d="M32 8c-10 .5-18 7-20 17l-3 8c-.4 1 .6 1.8 1.5 1.2l4.5-4.2c10 .5 17-8 17-22z" /><path fill="none" stroke="var(--c)" strokeWidth="1.8" strokeLinecap="round" d="M13 30c3-8 8-13 14-16M19 21l5 1M17 25l5 .5" /></svg>
+  ) },
+  { match: /codex/i, colour: "#7c3aed", light: "#c4a5ff", dark: "#3b1285", icon: (
+    <svg viewBox="0 0 40 40" fill="none" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round"><path d="M10 12l9 8-9 8" /><path d="M22 29h10" /><circle cx="29" cy="12" r="2.2" fill="#fff" stroke="none" opacity=".75" /></svg>
+  ) },
+  { match: /^ai\b/i, colour: "#00a862", light: "#5ff0b0", dark: "#05603f", icon: (
+    <svg viewBox="0 0 40 40" fill="#fff"><path d="M18 7c1.3 7.6 4.4 10.7 12 12-7.6 1.3-10.7 4.4-12 12-1.3-7.6-4.4-10.7-12-12 7.6-1.3 10.7-4.4 12-12z" /><path opacity=".85" d="M30.5 5c.5 3 1.7 4.2 4.7 4.7-3 .5-4.2 1.7-4.7 4.7-.5-3-1.7-4.2-4.7-4.7 3-.5 4.2-1.7 4.7-4.7z" /><circle cx="31" cy="30" r="2" opacity=".7" /></svg>
+  ) },
+];
+const agentOf = (name: string) => AGENTS.find((a) => a.match.test(name.trim()));
 
 /** The first three on steps: second, first, third. The rest are listed underneath. A zero keeps its column but takes no place. */
 function Podium({ title, note, list, money }: { title: string; note: string; list: Entry[]; money?: boolean }) {
@@ -30,12 +43,17 @@ function Podium({ title, note, list, money }: { title: string; note: string; lis
         {steps.map((i) => {
           const r = ranked[i];
           const place = r.value ? i + 1 : 0;
+          const agent = agentOf(r.name);
           return (
             <div key={r.id} className="aos-step" style={{ ["--c" as string]: r.colour }}>
               <span className="aos-crown" aria-hidden="true">{place === 1 ? "👑" : ""}</span>
               <strong>{show(r.value)}</strong>
               <span className="aos-who"><i />{r.name}</span>
-              <div className={`aos-block p${i + 1}`}><em>{place || "—"}</em></div>
+              <div className={`aos-block p${i + 1}`}>
+                {agent ? (
+                  <span className="aos-agent" style={{ ["--a" as string]: agent.light, ["--d" as string]: agent.dark }} aria-hidden="true">{agent.icon}{place ? <b>{place}</b> : null}</span>
+                ) : <em>{place || "—"}</em>}
+              </div>
             </div>
           );
         })}
@@ -57,7 +75,7 @@ export function BdRanking({ data, done, post, onOpen }: Props & { onOpen: (id: s
   const rows = data.bds.filter((b) => b.active || data.creators.some((c) => c.bd_id === b.id)).map((b, i) => {
     const mine = data.creators.filter((c) => c.bd_id === b.id);
     return {
-      b, id: b.id, name: b.name, colour: COLOURS[i % COLOURS.length],
+      b, id: b.id, name: b.name, colour: agentOf(b.name)?.colour ?? COLOURS[i % COLOURS.length],
       creators: mine.length, posted: funnelOf(mine).posted,
       sold: reached(mine, month).sales, goal: Number(data.targets.find((t) => t.bd_id === b.id && t.month === month)?.sales ?? 0),
       outreach: mine.filter((c) => c.last_contact_at && myDay(new Date(c.last_contact_at)).startsWith(month)).length,

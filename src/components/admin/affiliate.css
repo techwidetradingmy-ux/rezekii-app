@@ -171,6 +171,9 @@
 .aos-block.p1 { height: 150px; } .aos-block.p2 { height: 108px; } .aos-block.p3 { height: 78px; }
 .aos-block em { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #9aa3ad; color: #6b7280; background: #fff; font-style: normal; font-weight: 700; }
 .aos-block.p1 em { border-color: #d4a72c; color: #b8860b; }
+.aos-agent { position: relative; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 30% 25%, var(--a), var(--c) 55%, var(--d)); box-shadow: 0 8px 18px color-mix(in srgb, var(--c) 35%, transparent); }
+.aos-agent svg { width: 40px; height: 40px; }
+.aos-agent b { position: absolute; right: -4px; bottom: -2px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: #fff; border: 2px solid var(--c); font-size: 12px; }
 .aos-rest { display: flex; justify-content: space-between; padding: 8px 4px 0; font-size: 13px; }
 .aos-groups { display: flex; justify-content: space-around; align-items: flex-end; gap: 12px; }
 .aos-groups > div { display: flex; flex-direction: column; align-items: center; gap: 8px; }
