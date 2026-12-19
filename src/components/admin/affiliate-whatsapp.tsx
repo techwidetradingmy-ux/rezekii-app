@@ -144,7 +144,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
         <div>
           <div className="aos-eye">BD view</div>
           <h1>{warming ? <>Warm <span>Up</span></> : <>Whats<span>App</span></>}</h1>
-          {!warming && <p className="aos-sub">{bd.name}</p>}
+          {!warming && <p className="aos-wa-who">{bd.name}</p>}
         </div>
         <button type="button" className={warming ? "ad-btn-ghost" : "aos-wa-warm"} onClick={() => { setWarming(!warming); setCreatorId(""); clear(); }}>{warming ? "← Back to chats" : "🔥 Warm Up"}</button>
       </header>
