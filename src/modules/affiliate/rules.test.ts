@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage, ttProducts, ttStats, sampleGroup, followUp, cleanTracking, topCategory } from "./rules.ts";
-import { instanceOf, readSync, readWarm } from "./wa-rules.ts";
+import { instanceOf, readSync, readWarm, logoutWanted } from "./wa-rules.ts";
 
 test("tiers follow this month's sales", () => {
   assert.deepEqual([100_000, 99_999.99, 10_000, 9_999, 1_000, 999, 0].map((g) => tierOf(g, null)), ["S", "A", "A", "B", "B", "C", "C"]);
@@ -125,4 +125,11 @@ test("a delivered sample with no video is chased from day 10 and late after day 
   assert.equal(followUp(s("2026-12-05", 1), "2026-12-20"), null);
   assert.equal(cleanTracking(" jt 123-9 "), "JT123-9");
   assert.equal(cleanTracking("<x>"), null);
+});
+
+test("a log out request expires after three minutes", () => {
+  const now = Date.parse("2026-12-19T10:00:00Z");
+  assert.equal(logoutWanted("2026-12-19T09:58:00Z", now), true);
+  assert.equal(logoutWanted("2026-12-19T09:56:00Z", now), false);
+  assert.equal(logoutWanted(null, now), false);
 });

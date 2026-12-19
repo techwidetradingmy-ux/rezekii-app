@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/app/current-user";
 import { actorName } from "@/modules/admin/admins.ts";
-import { discardDraft, queueMessage, saveWarm, setDrafts, setWarm, stopAll, waState, wantQr } from "@/modules/affiliate/wa.ts";
+import { discardDraft, queueMessage, saveWarm, setDrafts, setWarm, stopAll, waState, wantLogout, wantQr } from "@/modules/affiliate/wa.ts";
 import { readWarm } from "@/modules/affiliate/wa-rules.ts";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
       await discardDraft(draft);
     } else if (!bd) return no("Which BD?");
     else if (b.action === "qr") await wantQr(bd);
+    else if (b.action === "logout") await wantLogout(bd);
     else if (b.action === "drafts") await setDrafts(bd, b.on === true);
     else if (b.action === "send") {
       const creator = id(b.creatorId), body = String(b.body ?? "").trim().slice(0, 4000);

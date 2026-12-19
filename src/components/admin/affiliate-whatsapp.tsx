@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { TODO } from "@/components/admin/affiliate-creator";
 import { fillTemplate, myDay, STAGE_NAME, TEMPLATE_INFO, templatesOf, tierOf, todoFor, type Stage, type TemplateKey } from "@/modules/affiliate/rules.ts";
-import { WARM_DAYS } from "@/modules/affiliate/wa-rules.ts";
+import { logoutWanted, WARM_DAYS } from "@/modules/affiliate/wa-rules.ts";
 import type { AffiliateData, Creator } from "@/modules/affiliate/store.ts";
 import type { WaMessage, WaState } from "@/modules/affiliate/wa.ts";
 
@@ -94,6 +94,8 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const messages = (wa?.messages ?? []).filter((m) => (warming ? m.peer_bd_id !== null && (m.bd_id === peer?.id || m.peer_bd_id === peer?.id) : m.creator_id === creator?.id));
   const draft = warming ? undefined : [...messages].reverse().find((m) => m.status === "draft");
   const at = creator ? STEPS.indexOf(creator.stage) : -1;
+  const leaving = logoutWanted(numberOf(bd.id)?.logout_wanted_at);
+  const logout = () => { if (window.confirm(`Log out ${bd.name}'s WhatsApp?`)) void post({ action: "logout" }); };
   const clear = () => { setText(""); setKey(null); };
   const pick = (id: string) => { setBdId(id); setCreatorId(""); setPeerId(""); setQ(""); setTab("all"); setLimit(50); clear(); };
   const fill = (k: TemplateKey) => { setKey(k); if (creator) setText(fillTemplate(templatesOf(data.settings.templates)[k], { Nama: creator.name || creator.handle, BD: bd.name, Komisen: `${data.settings.commission_pct}%` })); };
@@ -169,6 +171,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
             <label className="aos-wa-switch"><input type="checkbox" checked={!!numberOf(bd.id)?.drafts} disabled={busy} onChange={(e) => void post({ action: "drafts", on: e.target.checked })} />Reply drafts</label>
           )}
           {stop}
+          {!warming && <button type="button" className="ad-btn-ghost" disabled={busy || leaving || !wa?.online} onClick={logout}>{leaving ? "Logging out…" : "Log out"}</button>}
         </div>
       )}
       {warming ? (

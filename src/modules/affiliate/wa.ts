@@ -1,8 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { supabaseRest } from "../../integrations/supabase/rest.ts";
-import { instanceOf, online, type SyncMessage, type WarmSettings, type readSync } from "./wa-rules.ts";
+import { instanceOf, logoutWanted, online, type SyncMessage, type WarmSettings, type readSync } from "./wa-rules.ts";
 
-export type WaNumber = { bd_id: string; state: "off" | "qr" | "connected"; phone: string | null; qr: string | null; drafts: boolean };
+export type WaNumber = { bd_id: string; state: "off" | "qr" | "connected"; phone: string | null; qr: string | null; drafts: boolean; logout_wanted_at: string | null };
 export type WaMessage = { id: number; bd_id: string; creator_id: string | null; peer_bd_id: string | null; direction: "in" | "out"; body: string; status: string; at: string };
 export type WaState = {
   online: boolean;
@@ -19,7 +19,7 @@ const json = async <T>(path: string, init?: RequestInit) => (await (await supaba
 const write = (path: string, method: "POST" | "PATCH", body: unknown, prefer = "return=minimal") => supabaseRest(path, { method, headers: { prefer }, body: JSON.stringify(body) });
 const LOG = "id,bd_id,creator_id,peer_bd_id,direction,body,status,at";
 const setup = async () => (await json<Setup[]>("aos_wa_setup?select=warm_on,daily_limit,from_hour,to_hour,gap_min,gap_max,warm_since,key_hash,seen_at&limit=1"))[0];
-const numbers = () => json<WaNumber[]>("aos_wa_numbers?select=bd_id,state,phone,qr,drafts");
+const numbers = () => json<WaNumber[]>("aos_wa_numbers?select=bd_id,state,phone,qr,drafts,logout_wanted_at");
 const midnight = () => new Date(`${new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10)}T00:00:00+08:00`).toISOString();
 
 export async function waState(bdId: string, creatorId: string | null, peerId: string | null): Promise<WaState> {
@@ -48,6 +48,12 @@ export const saveWarm = (s: WarmSettings) => write("aos_wa_setup?id=is.true", "P
 export async function setWarm(on: boolean): Promise<void> {
   const s = await setup();
   await write("aos_wa_setup?id=is.true", "PATCH", { warm_on: on, ...(on && !s.warm_since ? { warm_since: midnight() } : {}) });
+}
+
+/** Asks the program to unlink this BD's phone. Nothing still waiting for that number is sent. */
+export async function wantLogout(bdId: string): Promise<void> {
+  await write(`aos_wa_log?bd_id=eq.${bdId}&status=eq.queued`, "PATCH", { status: "discarded" });
+  await number(bdId, { logout_wanted_at: new Date().toISOString() });
 }
 
 /** Warm-up and every BD's reply drafts off, and nothing left waiting to be sent. */
@@ -88,7 +94,7 @@ export async function sync(report: ReturnType<typeof readSync>) {
   await write("aos_wa_setup?id=is.true", "PATCH", { seen_at: new Date().toISOString() });
   for (const n of report.numbers) {
     const id = byInstance.get(n.instance);
-    if (id) await number(id, { state: n.state, phone: n.phone, qr: n.qr });
+    if (id) await number(id, { state: n.state, phone: n.phone, qr: n.qr, ...(n.state === "connected" ? {} : { logout_wanted_at: null }) });
   }
   for (const r of report.results) {
     const at = `aos_wa_log?id=eq.${r.id}&status=eq.sending`, status = r.ok ? "sent" : "failed";
@@ -112,6 +118,7 @@ export async function sync(report: ReturnType<typeof readSync>) {
   })));
   return {
     contacts,
+    logout: nums.flatMap((n) => (n.state === "connected" && logoutWanted(n.logout_wanted_at) ? nameOf.get(n.bd_id) ?? [] : [])),
     wantQr: wanted.flatMap((w) => nameOf.get(w.bd_id) ?? []),
     send: queued.flatMap((q) => {
       const instance = nameOf.get(q.bd_id), to = phones.find((p) => p.id === q.creator_id)?.whatsapp;

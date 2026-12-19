@@ -5,6 +5,9 @@ export const WARM_DAYS = 14;
 /** A program that hasn't called for two minutes is offline. */
 export const online = (seenAt: string | null, now = Date.now()) => !!seenAt && now - Date.parse(seenAt) < 120_000;
 
+/** Log out stays wanted for three minutes, so a program that was offline doesn't unlink a phone much later. */
+export const logoutWanted = (at: string | null | undefined, now = Date.now()) => !!at && now - Date.parse(at) < 180_000;
+
 export function readWarm(v: Record<string, unknown>): WarmSettings | null {
   const n = (k: string, lo: number, hi: number) => {
     const x = Number(v[k]);
