@@ -224,6 +224,11 @@ export async function history(creatorId: string): Promise<Handover[]> {
   return (await supabaseRest(`aos_assignments?creator_id=eq.${creatorId}&select=at,from_bd,to_bd,changed_by&order=at.desc,id.desc&limit=50`)).json();
 }
 
+/** Removes a creator's handover records. Who has the creator now doesn't change. */
+export async function clearHistory(creatorId: string): Promise<void> {
+  await supabaseRest(`aos_assignments?creator_id=eq.${creatorId}`, { method: "DELETE", headers: { prefer: "return=minimal" } });
+}
+
 /** False when a BD with that name is already there. */
 export async function addBd(name: string, email: string | null): Promise<boolean> {
   try {

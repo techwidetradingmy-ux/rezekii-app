@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/app/current-user";
 import { actorName, logActivity } from "@/modules/admin/admins.ts";
 import { cleanHandle, cleanPhone, cleanTracking, COURIERS, followDays, myDay, readContact, readCreator, readImport, isMonth, readTarget, TEMPLATE_KEYS, tierOf, type TemplateKey } from "@/modules/affiliate/rules.ts";
-import { addBd, addCreators, allocation, saveSplit, affiliateData, assignCreators, contacts, claimCreator, dailyRecords, useLastMonth, history, isActiveBd, logContact, samples, saveTemplate, stageOf, saveSettings, saveTargets, saveTracking, setBdActive, setWhatsapp, tiktokDetail, updateFigures } from "@/modules/affiliate/store.ts";
+import { addBd, addCreators, allocation, clearHistory, saveSplit, affiliateData, assignCreators, contacts, claimCreator, dailyRecords, useLastMonth, history, isActiveBd, logContact, samples, saveTemplate, stageOf, saveSettings, saveTargets, saveTracking, setBdActive, setWhatsapp, tiktokDetail, updateFigures } from "@/modules/affiliate/store.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -113,6 +113,13 @@ export async function POST(req: NextRequest) {
       const got = readContact((b.contact ?? {}) as Record<string, unknown>, stage);
       if ("error" in got) return no(got.error);
       await logContact(id, got, by);
+      return NextResponse.json({ ok: true });
+    }
+    if (b.action === "clear-history") {
+      const id = String(b.id ?? "");
+      if (!UUID.test(id)) return no("Which creator?");
+      await clearHistory(id);
+      await logActivity(by, "Creators", "Affiliate OS: cleared a creator's BD history");
       return NextResponse.json({ ok: true });
     }
     if (b.action === "use-month") {

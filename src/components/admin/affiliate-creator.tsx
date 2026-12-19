@@ -72,6 +72,7 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
   const [got, setGot] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [saved, setSaved] = useState(0);
+  const [clearing, setClearing] = useState(false);
   const [all, setAll] = useState(false);
   const [phone, setPhone] = useState(c.whatsapp ? `+${c.whatsapp}` : "");
   const [busy, setBusy] = useState(false);
@@ -115,6 +116,12 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
     setBusy(true);
     const r = await post({ action: "assign", ids: [c.id], bdId: to === "none" ? null : to });
     if (await done(r, to === "none" ? "BD removed" : `Assigned to ${who(to)}`)) setSaved((n) => n + 1);
+    setBusy(false);
+  };
+  const clearBdHistory = async () => {
+    setBusy(true);
+    if (await done(await post({ action: "clear-history", id: c.id }), "BD history cleared")) setSaved((n) => n + 1);
+    setClearing(false);
     setBusy(false);
   };
   const savePhone = async (e: React.FormEvent) => {
@@ -251,7 +258,14 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
             <dl className="ad-kv">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
           </section>
           <section className="aos-card">
-            <header><b>BD History</b></header>
+            <header>
+              <b>BD History</b>
+              {!!got?.history.length && (
+                <button type="button" className="aos-bin" aria-label="Clear BD history" title="Clear BD history" onClick={() => setClearing(true)}>
+                  <svg viewBox="0 0 24 24" aria-hidden><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" /></svg>
+                </button>
+              )}
+            </header>
             {!got ? waiting : !got.history.length ? <p className="v2-muted">Never assigned.</p> : got.history.map((h, i) => (
               <div key={i} className="aos-row">
                 <div><b>{who(h.from_bd)} → {who(h.to_bd)}</b><small>{[when(h.at), h.changed_by && `by ${h.changed_by}`].filter(Boolean).join(" · ")}</small></div>
@@ -260,6 +274,17 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
           </section>
         </div>
       </div>
+      {clearing && (
+        <div className="aos-wa-mask" onClick={() => setClearing(false)}>
+          <div className="aos-wa-ask" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <b>Clear BD history?</b>
+            <div>
+              <button type="button" className="ad-btn-ghost" onClick={() => setClearing(false)}>Cancel</button>
+              <button type="button" className="go" disabled={busy} onClick={() => void clearBdHistory()}>Clear</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
