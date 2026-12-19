@@ -63,10 +63,10 @@ export async function POST(req: NextRequest) {
       const added = creators.length ? await addCreators(creators, bdId, by) : 0;
       // A Kalodata export also refreshes the figures of the ones already here.
       const update = b.update === true && creators.length > 0;
-      if (update) await updateFigures(creators);
+      const numbers = update ? await updateFigures(creators) : 0;
       const updated = update ? creators.length - added : 0;
       if (added || updated) await logActivity(by, "Creators", `Affiliate OS: imported ${added} creators${updated ? `, updated ${updated}` : ""}`);
-      return NextResponse.json({ ok: true, added, updated, skipped: creators.length - added - updated, problems: problems.slice(0, 50) });
+      return NextResponse.json({ ok: true, added, updated, numbers, skipped: creators.length - added - updated, problems: problems.slice(0, 50) });
     }
     if (b.action === "assign") {
       const ids = Array.isArray(b.ids) ? b.ids.filter((i): i is string => typeof i === "string" && UUID.test(i)).slice(0, 2000) : [];

@@ -29,7 +29,7 @@ const MOST = 2000;
 const rm = (n: number | null) => (n === null ? "—" : `RM ${n.toLocaleString("en-MY", { maximumFractionDigits: 0 })}`);
 const num = (n: number | null) => (n === null ? "—" : n.toLocaleString("en-MY"));
 
-type Reply = { error?: string; added?: number; updated?: number; skipped?: number; moved?: number; problems?: string[] };
+type Reply = { error?: string; added?: number; updated?: number; numbers?: number; skipped?: number; moved?: number; problems?: string[] };
 async function post(body: Record<string, unknown>): Promise<Reply> {
   const res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
   if (!res) return { error: "No connection. Please try again." };
@@ -328,7 +328,7 @@ function ImportSheet({ data, done, onClose }: { data: AffiliateData; done: Done;
   return (
     <Sheet title="Import list" onClose={onClose} wide>
       <div className="v2-stack" style={{ gap: 10 }}>
-        <p className="v2-small">Choose a Kalodata Excel export (new creators are added, sales and followers of existing ones are updated), or a CSV file, or paste from a spreadsheet. The first line names the columns; only <b>handle</b> is required: {IMPORT_COLUMNS.join(", ")}.</p>
+        <p className="v2-small">Choose a Kalodata Excel export (new creators are added, sales and followers of existing ones are updated, and a missing WhatsApp number is filled in), or a CSV file, or paste from a spreadsheet. The first line names the columns; only <b>handle</b> is required: {IMPORT_COLUMNS.join(", ")}.</p>
         <input type="file" accept=".xlsx,.csv,text/csv,text/plain" aria-label="Excel or CSV file" onChange={(e) => void choose(e.target.files?.[0])} />
         {kalodata && sheetRows && (
           <label className="v2-small"><input type="checkbox" checked={waOnly} onChange={(e) => { setWaOnly(e.target.checked); setCsv(kalodataCsv(sheetRows, e.target.checked)); setResult(null); }} /> Only creators with a WhatsApp number ({readImport(kalodataCsv(sheetRows, true)).creators.length} of {readImport(kalodataCsv(sheetRows)).creators.length})</label>
@@ -339,7 +339,7 @@ function ImportSheet({ data, done, onClose }: { data: AffiliateData; done: Done;
         <button type="button" className="ad-btn-ghost on" disabled={busy || !csv.trim()} onClick={run}>Import</button>
         {result && (
           <div className="v2-small">
-            <b>{result.added} added.</b> {result.updated ? `${result.updated} updated. ` : ""}{result.skipped ? `${result.skipped} already in the database (left unchanged).` : ""}
+            <b>{result.added} added.</b> {result.updated ? `${result.updated} updated. ` : ""}{result.numbers ? `${result.numbers} WhatsApp numbers filled in. ` : ""}{result.skipped ? `${result.skipped} already in the database (left unchanged).` : ""}
             {result.problems?.map((p) => <div key={p}>{p}</div>)}
           </div>
         )}

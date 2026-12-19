@@ -169,12 +169,22 @@ export async function addCreators(list: NewCreator[], bdId: string | null, by: s
   return added;
 }
 
-/** New sales figures for creators already in the database, from a fresh Kalodata export. Their BD, stage and contact details stay. */
-export async function updateFigures(list: NewCreator[]): Promise<void> {
+/** New sales figures for creators already in the database, from a fresh Kalodata export. Their BD and stage stay; a WhatsApp number is only filled in where we had none. Returns how many were filled. */
+export async function updateFigures(list: NewCreator[]): Promise<number> {
   for (let i = 0; i < list.length; i += 500) {
     const rows = list.slice(i, i + 500).map((c) => ({ handle: c.handle, name: c.name, followers: c.followers, month_gmv: c.month_gmv }));
     await supabaseRest("aos_creators?on_conflict=handle", send("POST", rows, "resolution=merge-duplicates,return=minimal"));
   }
+  const phoned = list.filter((c) => c.whatsapp);
+  let filled = 0;
+  for (let i = 0; i < phoned.length; i += 20) {
+    const got = await Promise.all(phoned.slice(i, i + 20).map(async (c) => {
+      const res = await supabaseRest(`aos_creators?handle=eq.${encodeURIComponent(c.handle)}&whatsapp=is.null&select=id`, send("PATCH", { whatsapp: c.whatsapp }));
+      return ((await res.json()) as unknown[]).length;
+    }));
+    filled += got.reduce((a, b) => a + b, 0);
+  }
+  return filled;
 }
 
 export type Candidate = { handle: string; name: string | null; shop: string | null; paid: number };
