@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage, ttProducts, ttStats, sampleGroup, followUp, cleanTracking, topCategory, addMonths, reached, readTarget } from "./rules.ts";
-import { instanceOf, readSync, readWarm, logoutWanted } from "./wa-rules.ts";
+import { instanceOf, readSync, logoutWanted, waPhone, chatsOf } from "./wa-rules.ts";
 
 test("tiers follow this month's sales", () => {
   assert.deepEqual([100_000, 99_999.99, 10_000, 9_999, 1_000, 999, 0].map((g) => tierOf(g, null)), ["S", "A", "A", "B", "B", "C", "C"]);
@@ -102,20 +102,25 @@ test("category is the one with most of their sales", () => {
   assert.equal(topCategory(null, []), null);
 });
 
-test("warm-up settings must be in range and in order", () => {
-  const ok = { daily_limit: 10, from_hour: 10, to_hour: 20, gap_min: 8, gap_max: 25 };
-  assert.deepEqual(readWarm(ok), ok);
-  assert.equal(readWarm({ ...ok, from_hour: 20 }), null);
-  assert.equal(readWarm({ ...ok, gap_min: 30 }), null);
-  assert.equal(readWarm({ ...ok, daily_limit: 500 }), null);
-});
-
 test("a WhatsApp program's report keeps only what can be read", () => {
-  const got = readSync({ numbers: [{ instance: "AI-1", state: "qr", qr: "data:text/html,x" }, { instance: "AI-2", state: "??" }], messages: [{ instance: "AI-1", contact: "+60 12-345 6789", kind: "received", body: " hi ", at: "bad" }, { instance: "AI-1", contact: "", kind: "sent", body: "x" }], results: [{ id: "1" }, { id: 2, ok: true }] }, new Date("2026-12-18T00:00:00Z"));
-  assert.deepEqual(got.numbers, [{ instance: "AI-1", state: "qr", phone: null, qr: null }]);
+  const got = readSync({ numbers: [{ instance: "AI-1", state: "off", code: "k7qm-4xpd" }, { instance: "AI-2", state: "??" }, { instance: "AI-3", state: "off", code: "<b>" }], messages: [{ instance: "AI-1", contact: "+60 12-345 6789", kind: "received", body: " hi ", at: "bad" }, { instance: "AI-1", contact: "", kind: "sent", body: "x" }], results: [{ id: "1" }, { id: 2, ok: true }], proxies: [{ instance: "AI-2", error: "nonsense" }, { instance: "AI-3", error: "link_failed" }] }, new Date("2026-12-18T00:00:00Z"));
+  assert.deepEqual(got.numbers, [{ instance: "AI-1", state: "off", phone: null, code: "K7QM4XPD" }, { instance: "AI-3", state: "off", phone: null, code: null }]);
   assert.deepEqual(got.messages, [{ instance: "AI-1", contact: "60123456789", body: "hi", kind: "received", direction: "in", externalId: null, at: "2026-12-18T00:00:00.000Z" }]);
   assert.deepEqual(got.results, [{ id: 2, ok: true, externalId: null }]);
+  assert.deepEqual(got.linkFailed, ["AI-3"]);
   assert.equal(instanceOf("AI 3"), "AI-3");
+});
+
+test("a phone number is read strictly", () => {
+  assert.equal(waPhone("012-345 6789"), "60123456789");
+  assert.equal(waPhone("+60 12 345 6789"), "60123456789");
+  assert.equal(waPhone("123"), null);
+});
+
+test("chats list the newest line and what has not been opened", () => {
+  const row = (id: number, creator_id: string, direction: "in" | "out", body: string, status = "received") => ({ id, creator_id, direction, body, status, at: `2026-12-21T0${id}:00:00Z` });
+  const got = chatsOf([row(5, "a", "out", "unsent", "discarded"), row(4, "a", "in", "two"), row(3, "b", "out", "ok", "sent"), row(2, "a", "in", "one"), row(1, "b", "in", "hi")], new Map([["a", 2], ["b", 1]]));
+  assert.deepEqual(got.map((c) => [c.creator_id, c.body, c.unread]), [["a", "two", 1], ["b", "ok", 0]]);
 });
 
 test("a delivered sample with no video is chased from day 10 and late after day 14", () => {
