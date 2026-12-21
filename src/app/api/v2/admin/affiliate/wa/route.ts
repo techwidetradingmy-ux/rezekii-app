@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { currentUser } from "@/app/current-user";
 import { actorName } from "@/modules/admin/admins.ts";
-import { clearChat, deleteChat, markRead, queueMessage, waState, wantLink, wantLogout } from "@/modules/affiliate/wa.ts";
-import { waPhone } from "@/modules/affiliate/wa-rules.ts";
+import { clearChat, deleteChat, markRead, queueMessage, saveProxy, waState, wantLink, wantLogout } from "@/modules/affiliate/wa.ts";
+import { readProxy, waPhone } from "@/modules/affiliate/wa-rules.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +45,11 @@ export async function POST(req: NextRequest) {
       const phone = waPhone(b.phone);
       if (!phone) return no("Enter the phone number, for example 012-345 6789.");
       const refused = await wantLink(bd, phone);
+      if (refused) return no(refused);
+    } else if (b.action === "proxy") {
+      const proxy = readProxy(b);
+      if (typeof proxy === "string") return no(proxy);
+      const refused = await saveProxy(bd, proxy);
       if (refused) return no(refused);
     } else if (b.action === "logout") await wantLogout(bd);
     else if (b.action === "read" || b.action === "clear-chat" || b.action === "delete-chat") {

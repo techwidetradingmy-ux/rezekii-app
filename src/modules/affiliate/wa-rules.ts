@@ -12,6 +12,20 @@ export function waPhone(v: unknown): string | null {
   return d.length >= 10 && d.length <= 15 ? d : null;
 }
 
+export type ProxyInput = { type: "socks5" | "http"; host: string; port: number; user: string; password: string };
+
+/** The IP settings typed for one number. null: all empty, so the office network. A string says what is wrong. */
+export function readProxy(v: Record<string, unknown>): ProxyInput | null | string {
+  const s = (x: unknown) => String(x ?? "").trim();
+  const host = s(v.host), port = s(v.port), user = s(v.user), password = String(v.password ?? "");
+  if (!host && !port && !user && !password) return null;
+  if (!/^[a-z0-9.-]{3,253}$/i.test(host)) return "Enter the IP address, for example 203.0.113.25.";
+  const n = Number(port);
+  if (!/^\d{1,5}$/.test(port) || n < 1 || n > 65535) return "Enter the port, for example 1080.";
+  if (user.length > 200 || password.length > 200) return "The username or password is too long.";
+  return { type: v.type === "http" ? "http" : "socks5", host, port: n, user, password };
+}
+
 /** A job for the program stays wanted for three minutes. */
 export const stillWanted = logoutWanted;
 
@@ -24,10 +38,12 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 export type SyncNumber = { instance: string; state: "off" | "connected"; phone: string | null; code: string | null };
 export type SyncMessage = { instance: string; contact: string; direction: "in" | "out"; kind: "received" | "draft" | "sent"; body: string; externalId: string | null; at: string };
 export type SyncResult = { id: number; ok: boolean; externalId: string | null };
+/** What an IP test found. ip is null when the settings did not connect. */
+export type SyncProxyTest = { instance: string; id: string; ip: string | null; country: string | null };
 export const LINK_FAILED = "WhatsApp did not give a code. Try again.";
 
 /** One report from the program. Anything unreadable is dropped, not guessed. */
-export function readSync(v: Record<string, unknown>, now = new Date()): { numbers: SyncNumber[]; messages: SyncMessage[]; results: SyncResult[]; linkFailed: string[] } {
+export function readSync(v: Record<string, unknown>, now = new Date()): { numbers: SyncNumber[]; messages: SyncMessage[]; results: SyncResult[]; linkFailed: string[]; proxyTests: SyncProxyTest[] } {
   const list = (k: string) => (Array.isArray(v[k]) ? (v[k] as unknown[]).slice(0, 500) : []).filter((r): r is Record<string, unknown> => !!r && typeof r === "object");
   const numbers = list("numbers").flatMap((r): SyncNumber[] => {
     const state = r.state === "connected" || r.state === "off" ? r.state : null;
@@ -45,7 +61,12 @@ export function readSync(v: Record<string, unknown>, now = new Date()): { number
   });
   const results = list("results").flatMap((r): SyncResult[] => (Number.isInteger(r.id) ? [{ id: r.id as number, ok: r.ok === true, externalId: text(r.externalId, 200) || null }] : []));
   const linkFailed = list("proxies").flatMap((r) => (r.error === "link_failed" && text(r.instance, 40) ? [text(r.instance, 40)] : []));
-  return { numbers, messages, results, linkFailed };
+  const proxyTests = list("proxyTests").flatMap((r): SyncProxyTest[] => {
+    const instance = text(r.instance, 40), id = text(r.id, 40), ip = text(r.ip, 45), country = text(r.country, 2).toUpperCase();
+    if (!instance || !id) return [];
+    return [{ instance, id, ip: /^[0-9a-f.:]{7,45}$/i.test(ip) ? ip : null, country: /^[A-Z]{2}$/.test(country) ? country : null }];
+  });
+  return { numbers, messages, results, linkFailed, proxyTests };
 }
 
 export type LogRow = { id: number; creator_id: string; direction: "in" | "out"; body: string; status: string; at: string };

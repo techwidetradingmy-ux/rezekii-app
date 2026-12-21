@@ -1,11 +1,13 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { decryptToken, encryptToken } from "../creator-accounts/token-crypto.ts";
 import { supabaseRest } from "../../integrations/supabase/rest.ts";
-import { chatsOf, instanceOf, logoutWanted, online, stillWanted, type Chat, type LogRow, type SyncMessage, type readSync } from "./wa-rules.ts";
+import { chatsOf, instanceOf, logoutWanted, online, stillWanted, type Chat, type LogRow, type ProxyInput, type SyncMessage, type readSync } from "./wa-rules.ts";
 
 export type WaNumber = {
   bd_id: string; state: "off" | "qr" | "connected"; phone: string | null; logout_wanted_at: string | null;
   link_phone: string | null; link_wanted_at: string | null; pair_code: string | null; link_error: string | null;
+  proxy_type: "socks5" | "http" | null; proxy_host: string | null; proxy_port: number | null; proxy_user: string | null;
+  proxy_wanted_at: string | null; proxy_ip: string | null; proxy_country: string | null; proxy_error: string | null;
 };
 export type WaMessage = { id: number; bd_id: string; creator_id: string | null; direction: "in" | "out"; body: string; status: string; at: string };
 export type WaState = {
@@ -23,7 +25,7 @@ const json = async <T>(path: string, init?: RequestInit) => (await (await supaba
 const write = (path: string, method: "POST" | "PATCH", body: unknown, prefer = "return=minimal") => supabaseRest(path, { method, headers: { prefer }, body: JSON.stringify(body) });
 const LOG = "id,bd_id,creator_id,direction,body,status,at";
 const setup = async () => (await json<Setup[]>("aos_wa_setup?select=key_hash,seen_at&limit=1"))[0];
-const numbers = () => json<WaNumber[]>("aos_wa_numbers?select=bd_id,state,phone,logout_wanted_at,link_phone,link_wanted_at,pair_code,link_error");
+const numbers = () => json<WaNumber[]>("aos_wa_numbers?select=bd_id,state,phone,logout_wanted_at,link_phone,link_wanted_at,pair_code,link_error,proxy_type,proxy_host,proxy_port,proxy_user,proxy_wanted_at,proxy_ip,proxy_country,proxy_error");
 
 export async function waState(bdId: string, creatorId: string | null): Promise<WaState> {
   const [s, nums, rows, messages, creators] = await Promise.all([
@@ -44,15 +46,40 @@ export async function markRead(bdId: string, creatorId: string): Promise<void> {
   if (last) await write(`aos_creators?id=eq.${creatorId}&bd_id=eq.${bdId}`, "PATCH", { wa_read_id: last.id });
 }
 
-const number = (bdId: string, patch: Partial<WaNumber>) => write("aos_wa_numbers?on_conflict=bd_id", "POST", { bd_id: bdId, ...patch }, "resolution=merge-duplicates,return=minimal");
+const number = (bdId: string, patch: Partial<WaNumber> & { proxy_pass?: string | null }) => write("aos_wa_numbers?on_conflict=bd_id", "POST", { bd_id: bdId, ...patch }, "resolution=merge-duplicates,return=minimal");
 
 /** Asks for a code to link this phone number. */
 export async function wantLink(bdId: string, phone: string): Promise<string | null> {
   const nums = await numbers();
   if (nums.find((n) => n.bd_id === bdId)?.state === "connected") return "This number is already connected.";
   if (nums.some((n) => n.bd_id !== bdId && (n.phone === phone || n.link_phone === phone))) return "Another BD already uses this phone number.";
+  const mine = nums.find((n) => n.bd_id === bdId);
+  if (mine?.proxy_host && !mine.proxy_ip) return "Save and test this BD's IP address first.";
   await number(bdId, { link_phone: phone, link_wanted_at: new Date().toISOString(), pair_code: null, link_error: null });
   return null;
+}
+
+const storedPassword = async (bdId: string) => (await json<{ proxy_pass: string | null }[]>(`aos_wa_numbers?bd_id=eq.${bdId}&select=proxy_pass`))[0]?.proxy_pass ?? null;
+
+/** Saves a number's IP settings and asks the program to test them. null goes back to the office network. */
+export async function saveProxy(bdId: string, p: ProxyInput | null): Promise<string | null> {
+  const mine = (await numbers()).find((n) => n.bd_id === bdId);
+  if (mine?.state === "connected") return "Log out this number before changing its IP address.";
+  // An empty password box keeps the saved one, only for the same username.
+  const password = !p ? null : p.password ? encryptToken(p.password) : p.user && p.user === mine?.proxy_user ? await storedPassword(bdId) : null;
+  await number(bdId, {
+    proxy_type: p?.type ?? null, proxy_host: p?.host ?? null, proxy_port: p?.port ?? null, proxy_user: p?.user || null, proxy_pass: password,
+    proxy_wanted_at: p ? new Date().toISOString() : null, proxy_ip: null, proxy_country: null, proxy_error: null,
+    link_wanted_at: null, pair_code: null, link_error: null,
+  });
+  return null;
+}
+
+/** What the program needs to use a number's IP, or null for the office network. */
+async function proxyFor(bdId: string, n: WaNumber) {
+  if (!n.proxy_host) return null;
+  const stored = await storedPassword(bdId);
+  return { type: n.proxy_type, host: n.proxy_host, port: n.proxy_port, user: n.proxy_user ?? "", password: stored ? decryptToken(stored) : "" };
 }
 
 /** Asks the program to unlink this BD's phone. Nothing still waiting for that number is sent. */
@@ -113,6 +140,16 @@ export async function sync(report: ReturnType<typeof readSync>) {
     const id = byInstance.get(instance);
     if (id) await number(id, { link_error: "link_failed", link_wanted_at: null, pair_code: null });
   }
+  for (const t of report.proxyTests) {
+    const id = byInstance.get(t.instance);
+    if (!id) continue;
+    const all = await numbers();
+    // An answer to older settings is ignored.
+    const mine = all.find((n) => n.bd_id === id);
+    if (!mine?.proxy_wanted_at || Date.parse(mine.proxy_wanted_at) !== Date.parse(t.id)) continue;
+    const taken = !!t.ip && all.some((n) => n.bd_id !== id && n.proxy_ip === t.ip);
+    await number(id, { proxy_ip: taken ? null : t.ip, proxy_country: taken ? null : t.country, proxy_error: taken ? "same_ip" : t.ip ? null : "no_connect" });
+  }
   for (const r of report.results) {
     const at = `aos_wa_log?id=eq.${r.id}&status=eq.sending`, status = r.ok ? "sent" : "failed";
     // The program may already have reported this message as seen, which holds its id: the outcome is still recorded.
@@ -131,10 +168,15 @@ export async function sync(report: ReturnType<typeof readSync>) {
     const ours = nums.flatMap((o) => (o.bd_id !== n.bd_id && o.phone ? [o.phone] : []));
     return [nameOf.get(n.bd_id)!, [...creators.map((c) => c.whatsapp), ...ours]] as const;
   })));
+  const testing = nums.filter((n) => n.proxy_host && !n.proxy_ip && !n.proxy_error && stillWanted(n.proxy_wanted_at) && nameOf.has(n.bd_id));
+  const proxyTests = await Promise.all(testing.map(async (n) => ({ instance: nameOf.get(n.bd_id)!, id: n.proxy_wanted_at, proxy: await proxyFor(n.bd_id, n) })));
+  const linking = nums.filter((n) => n.state !== "connected" && n.link_phone && stillWanted(n.link_wanted_at) && nameOf.has(n.bd_id));
+  const link = await Promise.all(linking.map(async (n) => ({ instance: nameOf.get(n.bd_id)!, id: n.link_wanted_at, phone: n.link_phone!, proxy: await proxyFor(n.bd_id, n) })));
   return {
     contacts,
+    proxyTests,
     logout: nums.flatMap((n) => (n.state === "connected" && logoutWanted(n.logout_wanted_at) ? nameOf.get(n.bd_id) ?? [] : [])),
-    link: nums.flatMap((n) => (n.state !== "connected" && n.link_phone && stillWanted(n.link_wanted_at) && nameOf.has(n.bd_id) ? [{ instance: nameOf.get(n.bd_id)!, id: n.link_wanted_at, phone: n.link_phone }] : [])),
+    link,
     send: queued.flatMap((q) => {
       const instance = nameOf.get(q.bd_id), to = phones.find((p) => p.id === q.creator_id)?.whatsapp;
       return instance && to ? [{ id: q.id, instance, to, text: q.body }] : [];

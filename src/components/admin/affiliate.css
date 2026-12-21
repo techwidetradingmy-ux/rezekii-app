@@ -416,6 +416,14 @@
 .aos-wp-send textarea { flex: 1; min-width: 0; resize: none; border: 0; background: none; padding: 8px 4px; font: inherit; font-size: 14px; line-height: 1.4; }
 .aos-wp-phone .aos-wp-send .round { width: 44px; height: 44px; flex: none; border-radius: 50%; background: #1daa61; color: #fff; }
 .aos-wp-side { display: flex; flex-direction: column; gap: 14px; width: min(300px, 100%); padding: 14px; background: #fff; border: 1px solid var(--line); border-radius: 26px; }
+.aos-wp-ip { display: flex; flex-direction: column; gap: 9px; align-self: flex-start; width: min(320px, 100%); padding: 16px; background: #fff; border: 1px solid var(--line); border-radius: 26px; }
+.aos-wp-ip label { display: grid; gap: 3px; font-size: 12px; font-weight: 700; }
+.aos-wp-ip input, .aos-wp-ip select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-weight: 400; background: #fff; }
+.aos-wp-ip :disabled { opacity: .6; }
+.aos-wp-ip button { padding: 10px; border-radius: 99px; background: #1daa61; color: #fff; font-weight: 700; }
+.aos-wp-ip p { margin: 0; font-size: 12px; color: #667781; }
+.aos-wp-ip p.ok { color: #0b6b46; }
+.aos-wp-ip p.bad { color: #c62828; }
 .aos-wp-side.wide { width: min(380px, 100%); padding: 0; overflow: hidden; }
 .aos-wp-side .aos-wa-quick { padding: 0; }
 

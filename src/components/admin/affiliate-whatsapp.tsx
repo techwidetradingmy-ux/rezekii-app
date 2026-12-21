@@ -19,6 +19,41 @@ const FILTERS = [["all", "All"], ["unread", "Unread"], ["follow", "Follow up"]] 
 type Filter = (typeof FILTERS)[number][0];
 /** Parts of WhatsApp that this page cannot do yet. */
 const LATER = "Not available yet.";
+const PROXY_ERROR: Record<string, string> = {
+  no_connect: "This IP did not connect. Check the address and password. No code until it works.",
+  same_ip: "Another BD already uses this IP. Each BD needs its own.",
+};
+
+/** The IP this BD's number goes out through. Keyed by BD, so what was typed never moves to another one. */
+function IpCard({ n, busy, save }: { n: WaNumber | undefined; busy: boolean; save: (v: Record<string, string>) => Promise<boolean> }) {
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const saved: Record<string, string> = { type: n?.proxy_type ?? "socks5", host: n?.proxy_host ?? "", port: String(n?.proxy_port ?? ""), user: n?.proxy_user ?? "", password: "" };
+  const v = (k: string) => typed[k] ?? saved[k];
+  const set = (k: string) => (e: { target: { value: string } }) => setTyped({ ...typed, [k]: e.target.value });
+  const locked = n?.state === "connected";
+  const testing = !!n?.proxy_host && !n.proxy_ip && !n.proxy_error && stillWanted(n.proxy_wanted_at);
+  const unanswered = !!n?.proxy_host && !n.proxy_ip && !n.proxy_error && !testing;
+  const country = n?.proxy_country === "MY" ? "Malaysia" : n?.proxy_country;
+  return (
+    <form className="aos-wp-ip" onSubmit={(e) => { e.preventDefault(); void save({ type: v("type"), host: v("host"), port: v("port"), user: v("user"), password: v("password") }).then((ok) => { if (ok) setTyped({}); }); }}>
+      <b>IP address</b>
+      <label>Type
+        <select value={v("type")} onChange={set("type")} disabled={locked}><option value="socks5">SOCKS5</option><option value="http">HTTP</option></select>
+      </label>
+      <label>Address<input value={v("host")} onChange={set("host")} disabled={locked} placeholder="Leave empty = office network" autoComplete="off" /></label>
+      <label>Port<input value={v("port")} onChange={set("port")} disabled={locked} inputMode="numeric" autoComplete="off" /></label>
+      <label>Username<input value={v("user")} onChange={set("user")} disabled={locked} autoComplete="off" /></label>
+      <label>Password<input type="password" value={v("password")} onChange={set("password")} disabled={locked} autoComplete="new-password" placeholder={n?.proxy_user ? "Saved. Leave empty to keep it" : ""} /></label>
+      {!locked && <button type="submit" disabled={busy || testing}>{testing ? "Testing…" : "Save and test"}</button>}
+      {n?.proxy_ip && <p className="ok">✓ {locked ? "Connected through" : "IP works:"} {n.proxy_ip}{country ? ` (${country})` : ""}{locked ? "" : ". Put the same IP in this BD's emulator."}</p>}
+      {n?.proxy_error && <p className="bad">✕ {PROXY_ERROR[n.proxy_error] ?? PROXY_ERROR.no_connect}</p>}
+      {unanswered && <p className="bad">The office computer did not answer. Save again.</p>}
+      {locked && <p>To change the IP, log out first.</p>}
+      {!n?.proxy_host && !locked && <p>Empty means the office network.</p>}
+    </form>
+  );
+}
+
 const listTime = (at: string) => {
   const day = (d: Date) => d.toLocaleDateString("en-MY", { day: "numeric", month: "short", timeZone: "Asia/Kuala_Lumpur" });
   return day(new Date(at)) === day(new Date()) ? new Date(at).toLocaleTimeString("en-MY", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kuala_Lumpur" }) : day(new Date(at));
@@ -67,7 +102,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
     if (res?.ok) { const next = (await res.json()) as WaState; if (!stale()) { setWa(next); setError(""); } }
     else setError("WhatsApp status did not load. Trying again.");
   }, []);
-  const jobs = !!wa?.numbers.some((n) => n.state !== "connected" && stillWanted(n.link_wanted_at));
+  const jobs = !!wa?.numbers.some((n) => n.state !== "connected" && (stillWanted(n.link_wanted_at) || (!n.proxy_ip && !n.proxy_error && stillWanted(n.proxy_wanted_at))));
   useEffect(() => {
     if (!url) return;
     let gone = false;
@@ -137,6 +172,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const mineNow = numberOf(bd.id);
   const linking = !connected && stillWanted(mineNow?.link_wanted_at);
   const code = linking ? mineNow?.pair_code : null;
+  const untested = !!mineNow?.proxy_host && !mineNow.proxy_ip;
   const link = () => void post({ action: "link", phone: phone || mineNow?.link_phone || "" });
   // The sign-in screens of the phone: the number first, then the code to type on that phone.
   const connect = (
@@ -157,7 +193,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
             <input inputMode="tel" autoComplete="off" placeholder="012-345 6789" value={phone || (mineNow?.link_phone ? `+${mineNow.link_phone}` : "")} onChange={(e) => setPhone(e.target.value)} />
           </label>
           {mineNow?.link_error && <p className="warn">{LINK_FAILED}</p>}
-          <button type="button" className="go" disabled={busy || linking || !(phone || mineNow?.link_phone)} onClick={link}>{linking ? "Getting code…" : "Next"}</button>
+          <button type="button" className="go" disabled={busy || linking || untested || !(phone || mineNow?.link_phone)} onClick={link}>{linking ? "Getting code…" : "Next"}</button>
         </>
       )}
     </div>
@@ -255,7 +291,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
               </div>
               <button type="button" className="ad-btn-ghost" onClick={() => onOpen(creator.id)}>Open profile</button>
             </section>
-          ) : null}
+          ) : wa ? <IpCard key={bd.id} n={mineNow} busy={busy} save={(v) => post({ action: "proxy", ...v })} /> : null}
         </div>
       {menu && (
         <div className="aos-wa-menu" role="menu" style={{ left: menu.x, top: menu.y }}>

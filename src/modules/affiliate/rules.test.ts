@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { amount, cleanHandle, cleanPhone, readCreator, readImport, tierOf , readContact, todoFor, overviewOf, fillTemplate, templatesOf, unfilled, type Stage, ttProducts, ttStats, sampleGroup, followUp, cleanTracking, topCategory, addMonths, reached, readTarget } from "./rules.ts";
-import { instanceOf, readSync, logoutWanted, waPhone, chatsOf } from "./wa-rules.ts";
+import { instanceOf, readSync, readProxy, logoutWanted, waPhone, chatsOf } from "./wa-rules.ts";
 
 test("tiers follow this month's sales", () => {
   assert.deepEqual([100_000, 99_999.99, 10_000, 9_999, 1_000, 999, 0].map((g) => tierOf(g, null)), ["S", "A", "A", "B", "B", "C", "C"]);
@@ -148,4 +148,16 @@ test("monthly targets: empty is no target, and progress counts only that month",
   assert.equal(addMonths("2027-01", -1), "2026-12");
   const mine = [{ bd_since: "2026-11-30T17:00:00Z", sent: 2, month: { paid: 10.4, videos: 1, lives: 0 } }, { bd_since: "2026-11-01T00:00:00Z", month: null }];
   assert.deepEqual(reached(mine, "2026-12"), { sales: 10, creators: 1, samples: 2, posted: 1 });
+});
+
+test("IP settings: empty means office network, and a wrong field is named", () => {
+  assert.equal(readProxy({ type: "socks5", host: "", port: "", user: "", password: "" }), null);
+  assert.deepEqual(readProxy({ host: " 203.0.113.25 ", port: "1080", user: "a", password: "b" }), { type: "socks5", host: "203.0.113.25", port: 1080, user: "a", password: "b" });
+  assert.match(String(readProxy({ host: "http://x", port: "1080" })), /IP address/);
+  assert.match(String(readProxy({ host: "203.0.113.25", port: "99999" })), /port/);
+});
+
+test("IP test results: an unreadable address counts as not connected", () => {
+  const out = readSync({ proxyTests: [{ instance: "A", id: "2026-12-21T00:00:00+00:00", ip: "203.0.113.25", country: "my" }, { instance: "B", id: "x", ip: "<b>" }] });
+  assert.deepEqual(out.proxyTests.map((t) => [t.instance, t.ip, t.country]), [["A", "203.0.113.25", "MY"], ["B", null, null]]);
 });
