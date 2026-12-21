@@ -379,3 +379,42 @@
 .aos-wa-ask { width: 300px; max-width: 100%; padding: 22px; background: #fff; border-radius: 18px; }
 .aos-wa-ask > div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .aos-wa-ask .go { border: 0; border-radius: 10px; padding: 10px 16px; background: #c62828; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+
+/* The WhatsApp page: a phone laid out like the current WhatsApp, with the creator's sales beside it. */
+.aos-wp { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 18px; }
+.aos-wp-phone { position: relative; display: flex; flex-direction: column; width: min(400px, 100%); height: max(620px, calc(100vh - 280px)); overflow: hidden; background: #fff; color: #111b21; border: 9px solid #111; border-radius: 40px; box-shadow: 0 34px 60px -40px rgba(0, 80, 50, .6); }
+.aos-wp-phone button { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.aos-wp-phone button:disabled { opacity: .4; cursor: default; }
+.aos-wp-top { display: flex; align-items: center; gap: 6px; padding: 14px 12px 8px; font-size: 18px; }
+.aos-wp-top > b { margin-right: auto; font-size: 22px; }
+.aos-wp-top > b.brand { color: #1daa61; }
+.aos-wp-top.chat { padding: 10px; border-bottom: 1px solid #eee; }
+.aos-wp-phone .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.aos-wp-phone .who b { display: block; font-size: 14.5px; }
+.aos-wp-phone .who small { display: block; color: #667781; font-size: 12px; }
+.aos-wp-more { position: absolute; z-index: 2; top: 48px; right: 10px; display: flex; flex-direction: column; min-width: 180px; padding: 6px 0; border-radius: 14px; background: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, .2); }
+.aos-wp-phone .aos-wp-more button { padding: 10px 16px; text-align: left; font-size: 14px; }
+.aos-wp-search { display: flex; align-items: center; gap: 8px; margin: 2px 12px 8px; padding: 0 15px; height: 42px; flex: none; border-radius: 99px; background: #f6f5f4; color: #667781; }
+.aos-wp-search input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 14px; }
+.aos-wp-chips { display: flex; flex: none; gap: 6px; padding: 0 12px 8px; overflow-x: auto; }
+.aos-wp-phone .aos-wp-chips button { white-space: nowrap; border: 1px solid #e3e3e0; border-radius: 99px; padding: 5px 12px; font-size: 12.5px; font-weight: 600; color: #667781; }
+.aos-wp-phone .aos-wp-chips button.on { background: #d8fdd2; border-color: #d8fdd2; color: #15603e; }
+.aos-wp-list { flex: 1; min-height: 0; overflow-y: auto; }
+.aos-wp-phone .aos-wp-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 14px; text-align: left; }
+.aos-wp-phone .aos-wp-row:hover { background: #f6f5f4; }
+.aos-wp-row em { font-style: normal; font-size: 12px; font-weight: 800; color: #1daa61; }
+.aos-wp-nav { display: grid; grid-template-columns: repeat(4, 1fr); padding: 7px 0 9px; border-top: 1px solid #eee; }
+.aos-wp-phone .aos-wp-nav button { font-size: 11px; font-weight: 600; }
+.aos-wp-nav i { display: block; width: 56px; margin: 0 auto 2px; border-radius: 99px; font-style: normal; font-size: 16px; }
+.aos-wp-nav .on i { background: #d8fdd2; }
+.aos-wp-msgs { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; overflow-y: auto; padding: 12px; background: radial-gradient(rgba(0, 0, 0, .05) 1.5px, transparent 2px) 0 0 / 22px 22px, #f5f1eb; }
+.aos-wp-msgs .aos-wa-bubble { border: 0; border-radius: 10px; box-shadow: 0 1px 1px rgba(0, 0, 0, .1); }
+.aos-wp-msgs .aos-wa-bubble.out { background: #d9fdd3; }
+.aos-wp-pill { align-self: center; margin: auto; padding: 6px 12px; border-radius: 10px; background: #fff; color: #667781; font-size: 12px; font-weight: 700; text-align: center; }
+.aos-wp-send { display: flex; align-items: flex-end; gap: 6px; padding: 7px; background: #f5f1eb; }
+.aos-wp-send .in { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; padding: 4px 8px 4px 12px; border-radius: 22px; background: #fff; }
+.aos-wp-send textarea { flex: 1; min-width: 0; resize: none; border: 0; background: none; padding: 8px 4px; font: inherit; font-size: 14px; line-height: 1.4; }
+.aos-wp-phone .aos-wp-send .round { width: 44px; height: 44px; flex: none; border-radius: 50%; background: #1daa61; color: #fff; }
+.aos-wp-side { display: flex; flex-direction: column; gap: 14px; width: min(300px, 100%); padding: 14px; background: #fff; border: 1px solid var(--line); border-radius: 26px; }
+.aos-wp-side.wide { width: min(380px, 100%); padding: 0; overflow: hidden; }
+.aos-wp-side .aos-wa-quick { padding: 0; }

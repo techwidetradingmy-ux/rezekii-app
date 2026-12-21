@@ -15,9 +15,15 @@ const rm = (n: number | null) => (n === null ? "—" : `RM ${n.toLocaleString("e
 const clock = (at: string) => new Date(at).toLocaleString("en-MY", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kuala_Lumpur" });
 const hour = (h: number) => (h === 0 || h === 24 ? "12am" : h === 12 ? "12pm" : h < 12 ? `${h}am` : `${h - 12}pm`);
 const API = "/api/v2/admin/affiliate/wa";
+const FILTERS = [["all", "All"], ["unread", "Unread"], ["follow", "Follow up"], ["fav", "Favourites"], ["group", "Groups"]] as const;
+type Filter = (typeof FILTERS)[number][0];
+const PAGES = [["Chats", "💬"], ["Updates", "◎"], ["Communities", "👥"], ["Calls", "📞"]] as const;
+type Page = (typeof PAGES)[number][0];
+/** Parts of WhatsApp that this page cannot do yet; they come with the real app on the virtual phone. */
+const LATER = "Not connected yet. This works in WhatsApp on the virtual phone.";
 
 /**
- * One WhatsApp area for each BD, and the warm-up between our own numbers, in the design the owner approved on 18 Dec 2026.
+ * One WhatsApp area for each BD, laid out like the current WhatsApp on a phone (owner, 21 Dec 2026), and the warm-up between our own numbers.
  * The numbers are run by a program on the office computer; this page shows what it reported and leaves it instructions.
  */
 export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: string) => void }) {
@@ -29,7 +35,10 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const [peerId, setPeerId] = useState("");
   const [warming, setWarming] = useState(false);
   const [q, setQ] = useState("");
-  const [tab, setTab] = useState<"all" | "unread" | "follow">("all");
+  const [tab, setTab] = useState<Filter>("all");
+  // The bottom bar of the phone, and its three-dot menu.
+  const [page, setPage] = useState<Page>("Chats");
+  const [more, setMore] = useState(false);
   const [key, setKey] = useState<TemplateKey | null>(null);
   const [text, setText] = useState("");
   const [limit, setLimit] = useState(50);
@@ -112,7 +121,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const leaving = logoutWanted(numberOf(bd.id)?.logout_wanted_at);
   const logout = () => { if (window.confirm(`Log out ${bd.name}'s WhatsApp?`)) void post({ action: "logout" }); };
   const clear = () => { setText(""); setKey(null); };
-  const pick = (id: string) => { setBdId(id); setCreatorId(""); setPeerId(""); setQ(""); setTab("all"); setLimit(50); clear(); };
+  const pick = (id: string) => { setBdId(id); setCreatorId(""); setPeerId(""); setQ(""); setTab("all"); setPage("Chats"); setMore(false); setLimit(50); clear(); };
   const fill = (k: TemplateKey) => { setKey(k); if (creator) setText(fillTemplate(templatesOf(data.settings.templates)[k], { Nama: creator.name || creator.handle, BD: bd.name, Komisen: `${data.settings.commission_pct}%` })); };
   const send = async () => { if (creator && (await post({ action: "send", creatorId: creator.id, body: text }))) clear(); };
   const remove = async () => {
@@ -227,36 +236,19 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
           </div>
         )
       ) : (
-        <div className={`aos-wa${creator ? " open" : ""}`}>
-          <section className="aos-wa-side">
-            <label className="aos-wa-search"><Icon name="search" size={15} /><input aria-label="Search creator" placeholder="Search creator" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-            <div className="aos-wa-tabs">
-              {([["all", "All"], ["unread", "Unread"], ["follow", "Follow up"]] as const).map(([v, l]) => <button key={v} type="button" className={tab === v ? "on" : ""} onClick={() => setTab(v)}>{l}</button>)}
-            </div>
-            <div className="aos-wa-list">
-              {shown.slice(0, limit).map((c) => (
-                <button key={c.id} type="button" className={`aos-wa-chat${c.id === creator?.id ? " on" : ""}`} onClick={() => { setCreatorId(c.id); clear(); }} onContextMenu={(e) => { e.preventDefault(); setMenu({ id: c.id, x: Math.min(e.clientX, window.innerWidth - 232), y: Math.min(e.clientY, window.innerHeight - 110) }); }}>
-                  <span className="aos-wa-face">{initial(c.name || c.handle)}</span>
-                  <span><b>{c.name || `@${c.handle}`}</b><small>{due(c) ? "Follow up due" : STAGE_NAME[c.stage]}</small></span>
-                  <em>{tierOf(c.month_gmv, c.joined_on) ?? ""}</em>
-                </button>
-              ))}
-              {!shown.length && <p className="aos-wa-none">{tab === "unread" ? "No unread messages." : tab === "follow" ? "No follow-up due." : mine.length ? "No creators match." : `${bd.name}'s creators with WhatsApp show here.`}</p>}
-              {shown.length > limit && <button type="button" className="ad-btn-ghost" onClick={() => setLimit(limit + 50)}>Show more ({shown.length - limit})</button>}
-            </div>
-          </section>
-          {!creator ? (
-            connected ? <section className="aos-wa-empty"><h2>Pick a <span>creator</span></h2></section> : connect
-          ) : (
-            <>
-              <section className="aos-wa-main">
-                <div className="aos-wa-head">
+        <div className="aos-wp">
+          <div className="aos-wp-phone">
+            {creator ? (
+              <>
+                <div className="aos-wp-top chat">
+                  <button type="button" aria-label="Back to chats" onClick={() => { setCreatorId(""); clear(); }}>←</button>
                   <span className="aos-wa-face">{initial(creator.name || creator.handle)}</span>
-                  <span><b>{creator.name || `@${creator.handle}`}</b><small>@{creator.handle}</small></span>
-                  <em>{STAGE_NAME[creator.stage]}</em>
+                  <span className="who"><b>{creator.name || `@${creator.handle}`}</b><small>@{creator.handle}</small></span>
+                  <button type="button" disabled title={LATER} aria-label="Video call">📹</button>
+                  <button type="button" disabled title={LATER} aria-label="Voice call">📞</button>
                 </div>
-                <div className={`aos-wa-msgs${messages.some((m) => m.status !== "draft") ? " list" : ""}`}>
-                  {messages.some((m) => m.status !== "draft") ? messages.filter((m) => m.status !== "draft").map(bubble) : <span>{connected ? "No messages yet." : `No messages yet. ${bd.name}'s number is not connected.`}</span>}
+                <div className="aos-wp-msgs">
+                  {messages.some((m) => m.status !== "draft") ? messages.filter((m) => m.status !== "draft").map(bubble) : <span className="aos-wp-pill">{connected ? "No messages yet." : `${bd.name}'s number is not connected.`}</span>}
                 </div>
                 {draft && (
                   <div className="aos-wa-draft">
@@ -267,28 +259,77 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
                     <button type="button" className="ad-btn-ghost" disabled={busy} onClick={() => void post({ action: "discard", draftId: draft.id })}>Discard</button>
                   </div>
                 )}
-                <div className="aos-wa-quick">
-                  {QUICK.map(([k, label]) => <button key={k} type="button" title={TEMPLATE_INFO[k].name} className={k === key ? "on" : ""} onClick={() => fill(k)}>{label}</button>)}
+                <div className="aos-wp-send">
+                  <div className="in">
+                    <span aria-hidden>🙂</span>
+                    <textarea rows={text ? 5 : 1} aria-label="Message" value={text} maxLength={4000} placeholder="Message" onChange={(e) => setText(e.target.value)} />
+                    <button type="button" disabled title={LATER} aria-label="Attach">📎</button>
+                    <button type="button" disabled title={LATER} aria-label="Camera">📷</button>
+                  </div>
+                  {text.trim()
+                    ? <button type="button" className="round" aria-label="Send" disabled={busy || !connected} onClick={() => void send()}>➤</button>
+                    : <button type="button" className="round" disabled title={LATER} aria-label="Voice message">🎤</button>}
                 </div>
-                <div className="aos-wa-send">
-                  <textarea rows={text ? 5 : 1} aria-label="Message" value={text} maxLength={4000} placeholder="Write a message, or tap a button above" onChange={(e) => setText(e.target.value)} />
-                  <button type="button" disabled={busy || !connected || !text.trim()} onClick={() => void send()}>Send</button>
+              </>
+            ) : (
+              <>
+                <div className="aos-wp-top">
+                  <b className={page === "Chats" ? "brand" : ""}>{page === "Chats" ? "WhatsApp" : page}</b>
+                  <button type="button" disabled title={LATER} aria-label="Camera">📷</button>
+                  <button type="button" aria-label="Menu" aria-expanded={more} onClick={() => setMore(!more)}>⋮</button>
                 </div>
-              </section>
-              <section className="aos-wa-info">
-                {!connected && <button type="button" className="aos-wa-go" onClick={() => setCreatorId("")}>Connect WhatsApp</button>}
-                <div className="aos-wa-tier">
-                  <small>{[tier ? `TIER ${tier}` : "NO TIER", creator.level ? `Lv ${creator.level}` : null, creator.category].filter(Boolean).join(" · ")}</small>
-                  <strong>{rm(creator.month_gmv)}</strong>
-                  <small>Sales this month</small>
-                </div>
-                <ol className="aos-wa-steps">
-                  {STEPS.map((s, i) => <li key={s} className={i < at ? "done" : i === at ? "now" : ""}>{STAGE_NAME[s]}</li>)}
-                </ol>
-                <p className="aos-wa-next">⏰ Next: {todo ? TODO[todo].name : creator.next_follow_on ? `follow up on ${creator.next_follow_on}` : "nothing due"}</p>
-                <button type="button" className="ad-btn-ghost" onClick={() => onOpen(creator.id)}>Open profile</button>
-              </section>
-            </>
+                {more && (
+                  <div className="aos-wp-more">
+                    <button type="button" disabled={busy || leaving || !connected || !wa?.online} onClick={() => { setMore(false); logout(); }}>{leaving ? "Logging out…" : "Log out"}</button>
+                    {["New group", "New broadcast", "Linked devices", "Starred", "Settings"].map((x) => <button key={x} type="button" disabled title={LATER}>{x}</button>)}
+                  </div>
+                )}
+                {page === "Chats" ? (
+                  <>
+                    <label className="aos-wp-search"><Icon name="search" size={15} /><input aria-label="Search creator" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+                    <div className="aos-wp-chips">
+                      {FILTERS.map(([v, l]) => <button key={v} type="button" className={tab === v ? "on" : ""} onClick={() => setTab(v)}>{l}</button>)}
+                    </div>
+                    <div className="aos-wp-list">
+                      {shown.slice(0, limit).map((c) => (
+                        <button key={c.id} type="button" className="aos-wp-row" onClick={() => { setCreatorId(c.id); clear(); }} onContextMenu={(e) => { e.preventDefault(); setMenu({ id: c.id, x: Math.min(e.clientX, window.innerWidth - 232), y: Math.min(e.clientY, window.innerHeight - 110) }); }}>
+                          <span className="aos-wa-face">{initial(c.name || c.handle)}</span>
+                          <span className="who"><b>{c.name || `@${c.handle}`}</b><small>{due(c) ? "Follow up due" : STAGE_NAME[c.stage]}</small></span>
+                          <em>{tierOf(c.month_gmv, c.joined_on) ?? ""}</em>
+                        </button>
+                      ))}
+                      {!shown.length && <p className="aos-wa-none">{tab === "fav" || tab === "group" ? LATER : tab === "unread" ? "No unread messages." : tab === "follow" ? "No follow-up due." : mine.length ? "No creators match." : `${bd.name}'s creators with WhatsApp show here.`}</p>}
+                      {shown.length > limit && <button type="button" className="ad-btn-ghost" onClick={() => setLimit(limit + 50)}>Show more ({shown.length - limit})</button>}
+                    </div>
+                  </>
+                ) : (
+                  <div className="aos-wp-list"><p className="aos-wa-none">{LATER}</p></div>
+                )}
+                <nav className="aos-wp-nav">
+                  {PAGES.map(([p, icon]) => <button key={p} type="button" className={page === p ? "on" : ""} onClick={() => { setPage(p); setMore(false); }}><i aria-hidden>{icon}</i>{p}</button>)}
+                </nav>
+              </>
+            )}
+          </div>
+          {creator ? (
+            <section className="aos-wp-side">
+              {!connected && <button type="button" className="aos-wa-go" onClick={() => setCreatorId("")}>Connect WhatsApp</button>}
+              <div className="aos-wa-tier">
+                <small>{[tier ? `TIER ${tier}` : "NO TIER", creator.level ? `Lv ${creator.level}` : null, creator.category].filter(Boolean).join(" · ")}</small>
+                <strong>{rm(creator.month_gmv)}</strong>
+                <small>Sales this month</small>
+              </div>
+              <ol className="aos-wa-steps">
+                {STEPS.map((s, i) => <li key={s} className={i < at ? "done" : i === at ? "now" : ""}>{STAGE_NAME[s]}</li>)}
+              </ol>
+              <p className="aos-wa-next">⏰ Next: {todo ? TODO[todo].name : creator.next_follow_on ? `follow up on ${creator.next_follow_on}` : "nothing due"}</p>
+              <div className="aos-wa-quick">
+                {QUICK.map(([k, label]) => <button key={k} type="button" title={TEMPLATE_INFO[k].name} className={k === key ? "on" : ""} onClick={() => fill(k)}>{label}</button>)}
+              </div>
+              <button type="button" className="ad-btn-ghost" onClick={() => onOpen(creator.id)}>Open profile</button>
+            </section>
+          ) : (
+            !connected && <section className="aos-wp-side wide">{connect}</section>
           )}
         </div>
       )}
