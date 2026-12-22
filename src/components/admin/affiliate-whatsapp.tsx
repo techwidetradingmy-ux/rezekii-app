@@ -284,6 +284,11 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
                           </p>
                         )) : <span className="aos-wp-pill">No messages yet.</span>}
                       </div>
+                      {emoji && connected && (other.chat.kind === "person" || other.chat.kind === "group") && (
+                        <div className="aos-wp-emoji" role="listbox" aria-label="Emoji">
+                          {EMOJIS.map((e) => <button key={e} type="button" onClick={() => setText((t) => t + e)}>{e}</button>)}
+                        </div>
+                      )}
                       {!connected ? <p className="aos-wp-lock">{bd.name}'s number is not connected.</p> : other.chat.kind !== "person" && other.chat.kind !== "group"
                         ? <p className="aos-wp-lock">{other.chat.kind === "status" ? "Status updates are view only." : "Broadcasts are view only."}</p>
                         : <div className="aos-wp-send">
