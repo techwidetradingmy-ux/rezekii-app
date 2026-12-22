@@ -1,5 +1,10 @@
 import { supabaseRest } from "../../integrations/supabase/rest.ts";
-import { signedMediaUrl } from "../social/store.ts";
+import { signedMediaUrl, updateSocialPost, cleanUpGroup } from "../social/store.ts";
+import { updatePost } from "../posting/store.ts";
+import { channelProblems, shopeeProblems, type Platform } from "../social/rules.ts";
+import { CAPTION_MAX } from "../posting/rules.ts";
+import { aiLabelRefused, AI_LABEL_NO_PHOTOS } from "../social/settings.ts";
+import { settlePostRefunds } from "../rewards/post-credits.ts";
 
 /**
  * What the connector's list_posts, update_post and delete_post do with posts (owner, 22 Dec 2026: "ok"). They read and change
@@ -90,4 +95,91 @@ export async function listPostsFull(userId: string, a: ListArgs) {
     }),
   );
   return { posts, count: posts.length, offset, limit, has_more: all.length > offset + limit, newest_first_by: "created_at" };
+}
+
+const EDITABLE = ["draft", "scheduled", "failed"];
+const APP_LIST = ["tiktok", "facebook", "instagram", "threads", "shopee"];
+
+/** The user's own post, from the right table, only while it hasn't gone out. Anything publishing or published is refused. */
+async function ownPost(userId: string, app: unknown, id: unknown, doing: string) {
+  if (typeof app !== "string" || !APP_LIST.includes(app)) throw new PostToolError(`app must be one of ${APP_LIST.join(", ")}.`);
+  if (typeof id !== "string" || !UUID.test(id)) throw new PostToolError("post_id must be a post id from list_posts.");
+  const r = (await rows(`${app === "tiktok" ? "posts" : "social_posts"}?id=eq.${id}&user_id=eq.${userId}&limit=1`))[0];
+  if (!r) throw new PostToolError("That post isn't in this account.");
+  if (!EDITABLE.includes(r.status)) {
+    const why = r.status === "cancelled" ? "it is already cancelled" : r.status === "removed" ? "it was removed" : ["posted", "sent_to_inbox"].includes(r.status) ? "it is already published" : `it is ${r.status} right now`;
+    throw new PostToolError(`Can't ${doing} this post: ${why}. Only drafts, scheduled and failed posts can be changed.`);
+  }
+  return r;
+}
+
+export type UpdateArgs = { app?: string; post_id?: string; caption?: string; scheduled_at?: string; ai_label?: boolean; first_comment?: string };
+
+/** Changes a draft, scheduled or failed post: its caption (hashtags included), time, AI label or first comment. Status stays as it was. */
+export async function updatePostFull(userId: string, a: UpdateArgs) {
+  const r = await ownPost(userId, a.app, a.post_id, "change");
+  const app = a.app as string;
+  const patch: Record<string, unknown> = {};
+  const changed: string[] = [];
+  const photo = Array.isArray(r.photo_paths) && r.photo_paths.length > 0;
+  const duration = (r.duration_sec as number | null | undefined) ?? null;
+  if (a.caption !== undefined) {
+    const caption = String(a.caption);
+    const problems =
+      app === "tiktok"
+        ? [...(caption.length > CAPTION_MAX ? [`The TikTok caption is over ${CAPTION_MAX} characters.`] : []), ...(/shopee/i.test(caption) ? ["A TikTok caption can't contain a Shopee link or hashtag."] : [])]
+        : app === "shopee"
+          ? shopeeProblems(caption, duration)
+          : channelProblems(app as Platform, caption, String(a.first_comment ?? r.first_comment ?? ""), duration);
+    if (problems.length) throw new PostToolError(problems.join(" "));
+    patch.caption = caption;
+    changed.push("caption");
+  }
+  if (a.first_comment !== undefined) {
+    if (app === "tiktok") throw new PostToolError("TikTok posts have no first comment.");
+    patch.first_comment = String(a.first_comment);
+    changed.push("first_comment");
+  }
+  let at: string | null = null;
+  if (a.scheduled_at !== undefined) {
+    at = when(a.scheduled_at, "scheduled_at");
+    const ms = at ? new Date(at).getTime() : 0;
+    if (!at || ms < Date.now() + 60_000) throw new PostToolError("scheduled_at must be at least a minute from now.");
+    if (ms > Date.now() + 60 * 86_400_000) throw new PostToolError("scheduled_at can be at most 60 days ahead.");
+    if (app !== "tiktok" && r.tiktok_post_id) throw new PostToolError("This channel post follows its TikTok post's time. Change the time on the TikTok post instead.");
+    patch.scheduled_at = at;
+    if (r.status === "scheduled" || r.status === "failed") patch.next_attempt_at = at;
+    changed.push("scheduled_at");
+  }
+  if (a.ai_label !== undefined) {
+    if (typeof a.ai_label !== "boolean") throw new PostToolError("ai_label must be true or false.");
+    if (app === "tiktok") patch.is_aigc = a.ai_label;
+    else {
+      if (app === "facebook" && aiLabelRefused("facebook", a.ai_label, photo)) throw new PostToolError(AI_LABEL_NO_PHOTOS);
+      patch.settings = { ...((r.settings as Record<string, unknown>) ?? {}), aigc: a.ai_label };
+    }
+    changed.push("ai_label");
+  }
+  if (!changed.length) throw new PostToolError("Nothing to change: give caption, scheduled_at, ai_label or first_comment.");
+  if (app === "tiktok") {
+    await updatePost(r.id, patch);
+    // Its unpublished channel posts follow a new time.
+    if (at) {
+      const kids = await rows(`social_posts?tiktok_post_id=eq.${r.id}&status=in.(scheduled,failed,draft)&select=id,status,caption,created_at,scheduled_at`);
+      for (const k of kids) await updateSocialPost(k.id, { scheduled_at: at, ...(k.status !== "draft" ? { next_attempt_at: at } : {}) } as never);
+    }
+  } else await updateSocialPost(r.id, patch as never);
+  return { post_id: r.id, app, state: r.status, changed, scheduled_at: at ?? r.scheduled_at };
+}
+
+/** "Delete" = cancel: the post leaves the lists' to-do side and its credits come back, but the row stays so it can be recovered. */
+export async function deletePostFull(userId: string, a: { app?: string; post_id?: string }) {
+  const r = await ownPost(userId, a.app, a.post_id, "delete");
+  if (a.app === "tiktok") await updatePost(r.id, { status: "cancelled" } as never);
+  else {
+    await updateSocialPost(r.id, { status: "cancelled" } as never);
+    if (r.group_id) await cleanUpGroup(String(r.group_id)).catch(() => {});
+  }
+  await settlePostRefunds(userId).catch(() => {});
+  return { post_id: r.id, app: a.app, cancelled: true, recoverable: true, note: "Cancelled, not erased: the post stays in list_posts as cancelled." };
 }

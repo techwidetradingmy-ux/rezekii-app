@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { listPostsFull, PostToolError, type ListArgs } from "@/modules/ai/post-tools.ts";
+import { listPostsFull, updatePostFull, deletePostFull, type UpdateArgs, PostToolError, type ListArgs } from "@/modules/ai/post-tools.ts";
 import { ToolError, type Tool } from "@/modules/ai/mcp.ts";
 import { postsLastHour } from "@/modules/ai/connections.ts";
 import { isTikTokKey, openIdOf } from "@/modules/social/picker.ts";
@@ -231,6 +231,46 @@ export function mcpTools(origin: string, userId: string): Tool[] {
       run: async (a) => {
         try {
           return await listPostsFull(userId, a as ListArgs);
+        } catch (e) {
+          throw e instanceof PostToolError ? new ToolError(e.message) : e;
+        }
+      },
+    },
+    {
+      name: "update_post",
+      title: "Update Post",
+      description: "Changes one draft, scheduled or failed post: caption (with hashtags), scheduled_at, ai_label or first_comment. Posts that are publishing or already published are refused. Give only the fields to change. Times without an offset are Malaysia time.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          app: { type: "string", enum: APPS },
+          post_id: { type: "string", description: "The post_id from list_posts." },
+          caption: { type: "string", description: "The whole new caption." },
+          scheduled_at: { type: "string", description: "New time, e.g. 2026-12-25T20:00:00+08:00 (at least a minute ahead, at most 60 days)." },
+          ai_label: { type: "boolean", description: "Turn the AI-generated label on or off." },
+          first_comment: { type: "string", description: "The new first comment (not for TikTok)." },
+        },
+        required: ["app", "post_id"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      run: async (a) => {
+        try {
+          return await updatePostFull(userId, a as UpdateArgs);
+        } catch (e) {
+          throw e instanceof PostToolError ? new ToolError(e.message) : e;
+        }
+      },
+    },
+    {
+      name: "delete_post",
+      title: "Delete Post",
+      description: "Deletes a draft, scheduled or failed post by cancelling it (credits come back). It is not erased: it stays in list_posts as cancelled. Posts that are publishing or already published are refused.",
+      inputSchema: { type: "object", properties: { app: { type: "string", enum: APPS }, post_id: { type: "string", description: "The post_id from list_posts." } }, required: ["app", "post_id"], additionalProperties: false },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      run: async (a) => {
+        try {
+          return await deletePostFull(userId, a as { app?: string; post_id?: string });
         } catch (e) {
           throw e instanceof PostToolError ? new ToolError(e.message) : e;
         }

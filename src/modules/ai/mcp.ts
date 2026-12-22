@@ -9,7 +9,7 @@ export const INSTRUCTIONS = [
   "Rezekii posts videos and photos to the user's own connected TikTok, Facebook Page, Instagram, Threads and Shopee accounts.",
   "Start with list_channels. Before create_post, show the user the exact video or photos, the channels, each caption and the time, and post only after they say yes.",
   "A video comes from a public link (video_url) or a file uploaded with get_upload_link. Times without an offset are Malaysia time (UTC+8).",
-  "Each scheduled channel uses Rezekii credits; drafts are free. Use list_posts to check how posts went, cancel_post and retry_post to fix them.",
+  "Each scheduled channel uses Rezekii credits; drafts are free. Use list_posts to check how posts went, cancel_post and retry_post to fix them, update_post to change a draft or scheduled post, delete_post to cancel one (never for published posts).",
 ].join(" ");
 
 /** A mistake the AI app can fix (a wrong channel, a caption too long): its words go back to the app as the tool's answer. */
