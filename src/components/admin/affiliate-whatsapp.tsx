@@ -14,6 +14,7 @@ const STEPS: Stage[] = ["contacted", "replied", "sample", "showcase", "video", "
 const rm = (n: number | null) => (n === null ? "—" : `RM ${n.toLocaleString("en-MY", { maximumFractionDigits: 0 })}`);
 const clock = (at: string) => new Date(at).toLocaleString("en-MY", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kuala_Lumpur" });
 const hour = (h: number) => (h === 0 || h === 24 ? "12am" : h === 12 ? "12pm" : h < 12 ? `${h}am` : `${h - 12}pm`);
+const EMOJIS = "😀😃😄😁😆😅😂🤣😊😇🙂😉😍🥰😘😋😎🤗🤝🙏👍👏💪👋❤️💚🔥✨🎉🎁📦🛍️💰🌟✅📹🎬📲".match(/\p{Extended_Pictographic}(?:\uFE0F)?/gu) ?? [];
 const API = "/api/v2/admin/affiliate/wa";
 const FILTERS = [["all", "All"], ["unread", "Unread"], ["follow", "Follow up"]] as const;
 type Filter = (typeof FILTERS)[number][0];
@@ -75,6 +76,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const [tab, setTab] = useState<Filter>("all");
   // The phone's three-dot menu.
   const [more, setMore] = useState(false);
+  const [emoji, setEmoji] = useState(false);
   const [key, setKey] = useState<TemplateKey | null>(null);
   const [text, setText] = useState("");
   const [limit, setLimit] = useState(50);
@@ -144,6 +146,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const unreadChats = chats.filter((x) => x.chat.unread).length;
   const shown = chats.filter(({ chat, c }) => (tab === "all" || (tab === "unread" && chat.unread > 0) || (tab === "follow" && due(c))) && (!find || `${c.handle} ${c.name ?? ""}`.toLowerCase().includes(find)));
   const creator = mine.find((c) => c.id === creatorId) ?? null;
+  const draftRow = creator && !find && tab === "all" && !chats.some((x) => x.c.id === creator.id) ? creator : null;
   const tier = creator ? tierOf(creator.month_gmv, creator.joined_on) : null;
   const todo = creator ? todoFor(creator, data.settings.protection_days) : null;
   // The server's last answer may still be for the chat opened before this one.
@@ -151,7 +154,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const at = creator ? STEPS.indexOf(creator.stage) : -1;
   const leaving = logoutWanted(numberOf(bd.id)?.logout_wanted_at);
   const logout = () => { if (window.confirm(`Log out ${bd.name}'s WhatsApp?`)) void post({ action: "logout" }); };
-  const clear = () => { setText(""); setKey(null); };
+  const clear = () => { setText(""); setKey(null); setEmoji(false); };
   const pick = (id: string) => { setBdId(id); setCreatorId(""); setQ(""); setTab("all"); setPhone(""); setMore(false); setLimit(50); clear(); };
   const fill = (k: TemplateKey) => { setKey(k); if (creator) setText(fillTemplate(templatesOf(data.settings.templates)[k], { Nama: creator.name || creator.handle, BD: bd.name, Komisen: `${data.settings.commission_pct}%` })); };
   const send = async () => { if (creator && (await post({ action: "send", creatorId: creator.id, body: text }))) clear(); };
@@ -220,8 +223,8 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
               <>
                 <div className="aos-wp-pane">
                   <div className="aos-wp-top">
-                    <b className="brand">WhatsApp</b>
-                    <small className="aos-wp-status">{connected ? `● Connected${mineNow?.proxy_ip ? ` · ${mineNow.proxy_ip}` : ""}` : "○ Not connected"}</small>
+                    <span className="aos-wa-face me">{initial(bd.name)}</span>
+                    <small className="aos-wp-status" title={mineNow?.proxy_ip ?? ""}>{connected ? "● Connected" : "○ Not connected"}</small>
                     <button type="button" aria-label="Menu" aria-expanded={more} onClick={() => setMore(!more)}>⋮</button>
                   </div>
                   {more && (
@@ -235,6 +238,12 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
                     {FILTERS.map(([v, l]) => <button key={v} type="button" className={tab === v ? "on" : ""} onClick={() => setTab(v)}>{l}{v === "unread" && unreadChats ? ` ${unreadChats}` : ""}</button>)}
                   </div>
                   <div className="aos-wp-list">
+                    {draftRow && (
+                      <button type="button" className="aos-wp-row active" onClick={() => undefined}>
+                        <span className="aos-wa-face">{initial(draftRow.name || draftRow.handle)}</span>
+                        <span className="who"><b>{draftRow.name || `@${draftRow.handle}`}</b><small>Type a message to start</small></span>
+                      </button>
+                    )}
                     {shown.slice(0, limit).map(({ chat, c }) => (
                       <button key={c.id} type="button" className={`aos-wp-row${c.id === creatorId ? " active" : ""}`} onClick={() => { setCreatorId(c.id); clear(); }} onContextMenu={(e) => { e.preventDefault(); setMenu({ id: c.id, x: Math.min(e.clientX, window.innerWidth - 232), y: Math.min(e.clientY, window.innerHeight - 110) }); }}>
                         <span className="aos-wa-face">{initial(c.name || c.handle)}</span>
@@ -242,7 +251,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
                         <span className={`meta${chat.unread ? " new" : ""}`}>{listTime(chat.at)}{chat.unread > 0 && <i>{chat.unread}</i>}</span>
                       </button>
                     ))}
-                    {!shown.length && <p className="aos-wa-none">{tab === "unread" ? "No unread messages." : tab === "follow" ? "No follow-up due." : chats.length ? "No chats match." : "Chats show here when a creator writes."}</p>}
+                    {!shown.length && !draftRow && <p className="aos-wa-none">{tab === "unread" ? "No unread messages." : tab === "follow" ? "No follow-up due." : chats.length ? "No chats match." : "Chats show here when a creator writes."}</p>}
                     {shown.length > limit && <button type="button" className="ad-btn-ghost" onClick={() => setLimit(limit + 50)}>Show more ({shown.length - limit})</button>}
                   </div>
                 </div>
@@ -252,14 +261,19 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
                       <div className="aos-wp-top chat">
                         <button type="button" className="back" aria-label="Back to chats" onClick={() => { setCreatorId(""); clear(); }}>←</button>
                         <span className="aos-wa-face">{initial(creator.name || creator.handle)}</span>
-                        <span className="who"><b>{creator.name || `@${creator.handle}`}</b><small>@{creator.handle}</small></span>
+                        <span className="who"><b>{creator.name || `@${creator.handle}`}</b><small>@{creator.handle}{creator.whatsapp ? ` · ${creator.whatsapp}` : ""}</small></span>
                       </div>
                       <div className="aos-wp-msgs">
                         {messages.length ? messages.map(bubble) : <span className="aos-wp-pill">{connected ? "No messages yet." : `${bd.name}'s number is not connected.`}</span>}
                       </div>
+                      {emoji && connected && (
+                        <div className="aos-wp-emoji" role="listbox" aria-label="Emoji">
+                          {EMOJIS.map((e) => <button key={e} type="button" onClick={() => setText((t) => t + e)}>{e}</button>)}
+                        </div>
+                      )}
                       {!connected ? <p className="aos-wp-lock">{bd.name}'s number is not connected.</p> : <div className="aos-wp-send">
                         <div className="in">
-                          <span aria-hidden>🙂</span>
+                          <button type="button" aria-label="Emoji" className={emoji ? "on" : ""} onClick={() => setEmoji(!emoji)}>🙂</button>
                           <textarea rows={text ? 5 : 1} aria-label="Message" value={text} maxLength={4000} placeholder="Type a message" onChange={(e) => setText(e.target.value)} />
                           <button type="button" disabled title={LATER} aria-label="Attach">📎</button>
                         </div>

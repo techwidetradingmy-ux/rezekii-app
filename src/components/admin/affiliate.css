@@ -463,3 +463,17 @@
   .aos-wp-web.open .aos-wp-chatpane { display: flex; }
   .aos-wp-top .back { display: inline; }
 }
+
+/* WhatsApp Web look */
+.aos-wp-pane .aos-wp-top { background: #f0f2f5; padding: 8px 12px; min-height: 52px; }
+.aos-wp-top .me { width: 36px; height: 36px; }
+.aos-wp-top .aos-wp-status { margin-right: auto; }
+.aos-wp-pane .aos-wp-search { border-radius: 8px; height: 36px; background: #f0f2f5; }
+.aos-wp-top.chat { gap: 10px; padding: 8px 12px; background: #f0f2f5; }
+.aos-wp-send { position: relative; background: #f0f2f5; }
+.aos-wp-send .in { border-radius: 8px; }
+.aos-wp-send .in > button { font-size: 20px; padding: 2px 4px; border-radius: 50%; }
+.aos-wp-send .in > button.on { background: #e9edef; }
+.aos-wp-emoji { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 8px; background: #fff; border-top: 1px solid #e9edef; max-height: 170px; overflow-y: auto; }
+.aos-wp-emoji button { font-size: 22px; padding: 4px; border-radius: 8px; }
+.aos-wp-emoji button:hover { background: #f0f2f5; }
