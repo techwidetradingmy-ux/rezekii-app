@@ -105,13 +105,11 @@ export async function deleteChat(bdId: string, creatorId: string): Promise<void>
   await write(`aos_creators?id=eq.${creatorId}&bd_id=eq.${bdId}`, "PATCH", { wa_hidden_at: new Date().toISOString() });
 }
 
-/** Puts a reply in the queue. False when the number isn't connected, or the creator has never written to it. */
+/** Puts a message in the queue (a first message or a reply). False when the number isn't connected or the creator has no WhatsApp number. */
 export async function queueMessage(bdId: string, creatorId: string, body: string, by: string): Promise<boolean> {
   const [n] = await json<{ state: string }[]>(`aos_wa_numbers?bd_id=eq.${bdId}&select=state`);
   const [c] = await json<{ whatsapp: string | null }[]>(`aos_creators?id=eq.${creatorId}&bd_id=eq.${bdId}&select=whatsapp`);
-  // Rezekii only replies: first contact is made on the phone.
-  const [theirs] = await json<{ id: number }[]>(`aos_wa_log?bd_id=eq.${bdId}&creator_id=eq.${creatorId}&direction=eq.in&select=id&limit=1`);
-  if (n?.state !== "connected" || !c?.whatsapp || !theirs) return false;
+  if (n?.state !== "connected" || !c?.whatsapp) return false;
   await write("aos_wa_log", "POST", { bd_id: bdId, creator_id: creatorId, direction: "out", body, status: "queued", by_name: by });
   await showChat(creatorId);
   return true;

@@ -148,8 +148,6 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const todo = creator ? todoFor(creator, data.settings.protection_days) : null;
   // The server's last answer may still be for the chat opened before this one.
   const messages = (wa?.messages ?? []).filter((m) => m.creator_id === creator?.id);
-  // Rezekii only replies: the creator has to write first.
-  const canReply = messages.some((m) => m.direction === "in") || !!wa?.chats.some((c) => c.creator_id === creator?.id && c.unread);
   const at = creator ? STEPS.indexOf(creator.stage) : -1;
   const leaving = logoutWanted(numberOf(bd.id)?.logout_wanted_at);
   const logout = () => { if (window.confirm(`Log out ${bd.name}'s WhatsApp?`)) void post({ action: "logout" }); };
@@ -259,7 +257,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
                       <div className="aos-wp-msgs">
                         {messages.length ? messages.map(bubble) : <span className="aos-wp-pill">{connected ? "No messages yet." : `${bd.name}'s number is not connected.`}</span>}
                       </div>
-                      {!canReply ? <p className="aos-wp-lock">You can reply after this creator messages {bd.name}.</p> : <div className="aos-wp-send">
+                      {!connected ? <p className="aos-wp-lock">{bd.name}'s number is not connected.</p> : <div className="aos-wp-send">
                         <div className="in">
                           <span aria-hidden>🙂</span>
                           <textarea rows={text ? 5 : 1} aria-label="Message" value={text} maxLength={4000} placeholder="Type a message" onChange={(e) => setText(e.target.value)} />
