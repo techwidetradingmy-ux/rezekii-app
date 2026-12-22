@@ -217,60 +217,63 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
       </div>
       {error && <p className="aos-wa-error" role="alert">{error}</p>}
         <div className="aos-wp">
-          <div className="aos-wp-phone">
-            {creator ? (
+          <div className={`aos-wp-phone aos-wp-web${creator ? " open" : ""}${!creator && wa && !connected ? " solo" : ""}`}>
+            {!creator && wa && !connected ? connect : (
               <>
-                <div className="aos-wp-top chat">
-                  <button type="button" aria-label="Back to chats" onClick={() => { setCreatorId(""); clear(); }}>←</button>
-                  <span className="aos-wa-face">{initial(creator.name || creator.handle)}</span>
-                  <span className="who"><b>{creator.name || `@${creator.handle}`}</b><small>@{creator.handle}</small></span>
-                </div>
-                <div className="aos-wp-msgs">
-                  {messages.length ? messages.map(bubble) : <span className="aos-wp-pill">{connected ? "No messages yet." : `${bd.name}'s number is not connected.`}</span>}
-                </div>
-                {!canReply ? <p className="aos-wp-lock">You can reply after this creator messages {bd.name}.</p> : <div className="aos-wp-send">
-                  <div className="in">
-                    <span aria-hidden>🙂</span>
-                    <textarea rows={text ? 5 : 1} aria-label="Message" value={text} maxLength={4000} placeholder="Message" onChange={(e) => setText(e.target.value)} />
-                    <button type="button" disabled title={LATER} aria-label="Attach">📎</button>
-                    <button type="button" disabled title={LATER} aria-label="Camera">📷</button>
+                <div className="aos-wp-pane">
+                  <div className="aos-wp-top">
+                    <b className="brand">WhatsApp</b>
+                    <small className="aos-wp-status">{connected ? `● Connected${mineNow?.proxy_ip ? ` · ${mineNow.proxy_ip}` : ""}` : "○ Not connected"}</small>
+                    <button type="button" aria-label="Menu" aria-expanded={more} onClick={() => setMore(!more)}>⋮</button>
                   </div>
-                  {text.trim()
-                    ? <button type="button" className="round" aria-label="Send" disabled={busy || !connected} onClick={() => void send()}>➤</button>
-                    : <button type="button" className="round" disabled title={LATER} aria-label="Voice message">🎤</button>}
-                </div>}
-              </>
-            ) : wa && !connected ? connect : (
-              <>
-                <div className="aos-wp-top">
-                  <b className="brand">WhatsApp</b>
-                  <button type="button" disabled title={LATER} aria-label="Camera">📷</button>
-                  <button type="button" aria-label="Menu" aria-expanded={more} onClick={() => setMore(!more)}>⋮</button>
-                </div>
-                {more && (
-                  <div className="aos-wp-more">
-                    <button type="button" disabled={busy || leaving || !connected || !wa?.online} onClick={() => { setMore(false); logout(); }}>{leaving ? "Logging out…" : "Log out"}</button>
-                    {["Linked devices", "Starred", "Settings"].map((x) => <button key={x} type="button" disabled title={LATER}>{x}</button>)}
+                  {more && (
+                    <div className="aos-wp-more">
+                      <button type="button" disabled={busy || leaving || !connected || !wa?.online} onClick={() => { setMore(false); logout(); }}>{leaving ? "Logging out…" : "Log out"}</button>
+                      {["Linked devices", "Starred", "Settings"].map((x) => <button key={x} type="button" disabled title={LATER}>{x}</button>)}
+                    </div>
+                  )}
+                  <label className="aos-wp-search"><Icon name="search" size={15} /><input aria-label="Search creator" placeholder="Search or start a new chat" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+                  <div className="aos-wp-chips">
+                    {FILTERS.map(([v, l]) => <button key={v} type="button" className={tab === v ? "on" : ""} onClick={() => setTab(v)}>{l}{v === "unread" && unreadChats ? ` ${unreadChats}` : ""}</button>)}
                   </div>
-                )}
-                <label className="aos-wp-search"><Icon name="search" size={15} /><input aria-label="Search creator" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-                <div className="aos-wp-chips">
-                  {FILTERS.map(([v, l]) => <button key={v} type="button" className={tab === v ? "on" : ""} onClick={() => setTab(v)}>{l}{v === "unread" && unreadChats ? ` ${unreadChats}` : ""}</button>)}
+                  <div className="aos-wp-list">
+                    {shown.slice(0, limit).map(({ chat, c }) => (
+                      <button key={c.id} type="button" className={`aos-wp-row${c.id === creatorId ? " active" : ""}`} onClick={() => { setCreatorId(c.id); clear(); }} onContextMenu={(e) => { e.preventDefault(); setMenu({ id: c.id, x: Math.min(e.clientX, window.innerWidth - 232), y: Math.min(e.clientY, window.innerHeight - 110) }); }}>
+                        <span className="aos-wa-face">{initial(c.name || c.handle)}</span>
+                        <span className="who"><b>{c.name || `@${c.handle}`}</b><small>{chat.direction === "out" && chat.body ? "✓ " : ""}{chat.body}</small></span>
+                        <span className={`meta${chat.unread ? " new" : ""}`}>{listTime(chat.at)}{chat.unread > 0 && <i>{chat.unread}</i>}</span>
+                      </button>
+                    ))}
+                    {!shown.length && <p className="aos-wa-none">{tab === "unread" ? "No unread messages." : tab === "follow" ? "No follow-up due." : chats.length ? "No chats match." : "Chats show here when a creator writes."}</p>}
+                    {shown.length > limit && <button type="button" className="ad-btn-ghost" onClick={() => setLimit(limit + 50)}>Show more ({shown.length - limit})</button>}
+                  </div>
                 </div>
-                <div className="aos-wp-list">
-                  {shown.slice(0, limit).map(({ chat, c }) => (
-                    <button key={c.id} type="button" className="aos-wp-row" onClick={() => { setCreatorId(c.id); clear(); }} onContextMenu={(e) => { e.preventDefault(); setMenu({ id: c.id, x: Math.min(e.clientX, window.innerWidth - 232), y: Math.min(e.clientY, window.innerHeight - 110) }); }}>
-                      <span className="aos-wa-face">{initial(c.name || c.handle)}</span>
-                      <span className="who"><b>{c.name || `@${c.handle}`}</b><small>{chat.direction === "out" && chat.body ? "✓ " : ""}{chat.body}</small></span>
-                      <span className={`meta${chat.unread ? " new" : ""}`}>{listTime(chat.at)}{chat.unread > 0 && <i>{chat.unread}</i>}</span>
-                    </button>
-                  ))}
-                  {!shown.length && <p className="aos-wa-none">{tab === "unread" ? "No unread messages." : tab === "follow" ? "No follow-up due." : chats.length ? "No chats match." : "Chats show here when a creator writes."}</p>}
-                  {shown.length > limit && <button type="button" className="ad-btn-ghost" onClick={() => setLimit(limit + 50)}>Show more ({shown.length - limit})</button>}
+                <div className="aos-wp-chatpane">
+                  {creator ? (
+                    <>
+                      <div className="aos-wp-top chat">
+                        <button type="button" className="back" aria-label="Back to chats" onClick={() => { setCreatorId(""); clear(); }}>←</button>
+                        <span className="aos-wa-face">{initial(creator.name || creator.handle)}</span>
+                        <span className="who"><b>{creator.name || `@${creator.handle}`}</b><small>@{creator.handle}</small></span>
+                      </div>
+                      <div className="aos-wp-msgs">
+                        {messages.length ? messages.map(bubble) : <span className="aos-wp-pill">{connected ? "No messages yet." : `${bd.name}'s number is not connected.`}</span>}
+                      </div>
+                      {!canReply ? <p className="aos-wp-lock">You can reply after this creator messages {bd.name}.</p> : <div className="aos-wp-send">
+                        <div className="in">
+                          <span aria-hidden>🙂</span>
+                          <textarea rows={text ? 5 : 1} aria-label="Message" value={text} maxLength={4000} placeholder="Type a message" onChange={(e) => setText(e.target.value)} />
+                          <button type="button" disabled title={LATER} aria-label="Attach">📎</button>
+                        </div>
+                        {text.trim()
+                          ? <button type="button" className="round" aria-label="Send" disabled={busy || !connected} onClick={() => void send()}>➤</button>
+                          : <button type="button" className="round" disabled title={LATER} aria-label="Voice message">🎤</button>}
+                      </div>}
+                    </>
+                  ) : (
+                    <div className="aos-wp-empty"><b>WhatsApp for {bd.name}</b><span>Pick a chat on the left. Rezekii is a linked device, like WhatsApp Web, so the phone stays online as well.</span></div>
+                  )}
                 </div>
-                <nav className="aos-wp-nav">
-                  <button type="button" className="on" onClick={() => setMore(false)}><i aria-hidden>💬</i>Chats</button>
-                </nav>
               </>
             )}
           </div>

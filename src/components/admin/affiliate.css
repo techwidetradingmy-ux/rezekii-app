@@ -443,3 +443,23 @@
 .aos-wp-row .meta.new { color: #1daa61; font-weight: 700; }
 .aos-wp-row .meta i { min-width: 19px; padding: 1px 5px; border-radius: 99px; background: #1daa61; color: #fff; font-style: normal; text-align: center; }
 .aos-wp-phone .aos-wp-row .who small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* WhatsApp Web layout (owner, 22 Dec 2026): chat list on the left, open chat on the right, creator panel beside. */
+.aos-wp-phone.aos-wp-web { flex-direction: row; width: min(920px, 100%); border: 1px solid var(--line); border-radius: 14px; box-shadow: none; }
+.aos-wp-web.solo { justify-content: center; }
+.aos-wp-pane { position: relative; display: flex; flex-direction: column; width: 340px; flex: none; min-height: 0; border-right: 1px solid #e9edef; }
+.aos-wp-chatpane { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; background: #f5f1eb; }
+.aos-wp-chatpane .aos-wp-top.chat { background: #f0f2f5; }
+.aos-wp-top .aos-wp-status { margin-right: 4px; font-size: 11px; color: #1daa61; font-weight: 700; }
+.aos-wp-top .back { display: none; }
+.aos-wp-phone .aos-wp-row.active { background: #f0f2f5; }
+.aos-wp-empty { margin: auto; padding: 24px; display: grid; gap: 8px; max-width: 320px; text-align: center; color: #667781; font-size: 13px; }
+.aos-wp-empty b { font-size: 18px; color: #111b21; }
+.aos-wp-side { border-radius: 14px; }
+@media (max-width: 760px) {
+  .aos-wp-pane { width: 100%; border-right: 0; }
+  .aos-wp-web .aos-wp-chatpane { display: none; }
+  .aos-wp-web.open .aos-wp-pane { display: none; }
+  .aos-wp-web.open .aos-wp-chatpane { display: flex; }
+  .aos-wp-top .back { display: inline; }
+}
