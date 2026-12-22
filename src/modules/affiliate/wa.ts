@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { decryptToken, encryptToken } from "../creator-accounts/token-crypto.ts";
 import { supabaseRest } from "../../integrations/supabase/rest.ts";
-import { chatsOf, instanceOf, logoutWanted, online, stillWanted, type Chat, type LogRow, type ProxyInput, type SyncMessage, type readSync } from "./wa-rules.ts";
+import { chatId, chatsOf, instanceOf, logoutWanted, online, stillWanted, type Chat, type LogRow, type ProxyInput, type SyncMessage, type readSync } from "./wa-rules.ts";
 
 export type WaNumber = {
   bd_id: string; state: "off" | "qr" | "connected"; phone: string | null; logout_wanted_at: string | null;
@@ -9,7 +9,7 @@ export type WaNumber = {
   proxy_type: "socks5" | "http" | null; proxy_host: string | null; proxy_port: number | null; proxy_user: string | null;
   proxy_wanted_at: string | null; proxy_ip: string | null; proxy_country: string | null; proxy_error: string | null;
 };
-export type WaMessage = { id: number; bd_id: string; creator_id: string | null; direction: "in" | "out"; body: string; status: string; at: string };
+export type WaMessage = { id: number; bd_id: string; creator_id: string | null; chat_key: string | null; sender: string | null; direction: "in" | "out"; body: string; status: string; at: string };
 export type WaState = {
   online: boolean;
   numbers: WaNumber[];
@@ -23,27 +23,35 @@ type Setup = { key_hash: string | null; seen_at: string | null };
 
 const json = async <T>(path: string, init?: RequestInit) => (await (await supabaseRest(path, init)).json()) as T;
 const write = (path: string, method: "POST" | "PATCH", body: unknown, prefer = "return=minimal") => supabaseRest(path, { method, headers: { prefer }, body: JSON.stringify(body) });
-const LOG = "id,bd_id,creator_id,direction,body,status,at";
+const LOG = "id,bd_id,creator_id,chat_key,sender,direction,body,status,at";
+/** "k:" and the key is a chat that is not a creator. */
+const keyOf = (id: string) => (id.startsWith("k:") ? id.slice(2) : null);
+const enc = encodeURIComponent;
 const setup = async () => (await json<Setup[]>("aos_wa_setup?select=key_hash,seen_at&limit=1"))[0];
 const numbers = () => json<WaNumber[]>("aos_wa_numbers?select=bd_id,state,phone,logout_wanted_at,link_phone,link_wanted_at,pair_code,link_error,proxy_type,proxy_host,proxy_port,proxy_user,proxy_wanted_at,proxy_ip,proxy_country,proxy_error");
 
-export async function waState(bdId: string, creatorId: string | null): Promise<WaState> {
-  const [s, nums, rows, messages, creators] = await Promise.all([
+export async function waState(bdId: string, chatRef: string | null): Promise<WaState> {
+  const key = chatRef ? keyOf(chatRef) : null;
+  const [s, nums, rows, messages, creators, others] = await Promise.all([
     setup(),
     numbers(),
-    json<LogRow[]>(`aos_wa_log?bd_id=eq.${bdId}&creator_id=not.is.null&select=id,creator_id,direction,body,status,at&order=at.desc,id.desc&limit=1000`),
-    creatorId ? json<WaMessage[]>(`aos_wa_log?bd_id=eq.${bdId}&creator_id=eq.${creatorId}&status=not.in.(discarded,draft)&select=${LOG}&order=at.desc,id.desc&limit=1000`) : Promise.resolve([] as WaMessage[]),
+    json<LogRow[]>(`aos_wa_log?bd_id=eq.${bdId}&or=(creator_id.not.is.null,chat_key.not.is.null)&select=id,creator_id,chat_key,chat_kind,chat_name,sender,direction,body,status,at&order=at.desc,id.desc&limit=2000`),
+    chatRef ? json<WaMessage[]>(`aos_wa_log?bd_id=eq.${bdId}&${key ? `creator_id=is.null&chat_key=eq.${enc(key)}` : `creator_id=eq.${chatRef}`}&status=not.in.(discarded,draft)&select=${LOG}&order=at.desc,id.desc&limit=1000`) : Promise.resolve([] as WaMessage[]),
     json<{ id: string; wa_read_id: number | null; wa_hidden_at: string | null }[]>(`aos_creators?bd_id=eq.${bdId}&or=(wa_read_id.not.is.null,wa_hidden_at.not.is.null)&select=id,wa_read_id,wa_hidden_at&limit=1000`),
+    json<{ chat_key: string; read_id: number | null; hidden_at: string | null }[]>(`aos_wa_chats?bd_id=eq.${bdId}&select=chat_key,read_id,hidden_at&limit=2000`),
   ]);
-  const hidden = new Set(creators.filter((c) => c.wa_hidden_at).map((c) => c.id));
-  const read = new Map(creators.map((c) => [c.id, c.wa_read_id ?? 0]));
+  const hidden = new Set([...creators.filter((c) => c.wa_hidden_at).map((c) => c.id), ...others.filter((c) => c.hidden_at).map((c) => `k:${c.chat_key}`)]);
+  const read = new Map<string, number>([...creators.map((c) => [c.id, c.wa_read_id ?? 0] as const), ...others.map((c) => [`k:${c.chat_key}`, c.read_id ?? 0] as const)]);
   return { online: online(s.seen_at), numbers: nums, chats: chatsOf(rows, read).filter((c) => !hidden.has(c.creator_id)), messages: messages.reverse() };
 }
 
 /** Marks a chat as opened, up to its newest message. */
-export async function markRead(bdId: string, creatorId: string): Promise<void> {
-  const [last] = await json<{ id: number }[]>(`aos_wa_log?bd_id=eq.${bdId}&creator_id=eq.${creatorId}&direction=eq.in&select=id&order=id.desc&limit=1`);
-  if (last) await write(`aos_creators?id=eq.${creatorId}&bd_id=eq.${bdId}`, "PATCH", { wa_read_id: last.id });
+export async function markRead(bdId: string, ref: string): Promise<void> {
+  const key = keyOf(ref);
+  const [last] = await json<{ id: number }[]>(`aos_wa_log?bd_id=eq.${bdId}&${key ? `creator_id=is.null&chat_key=eq.${enc(key)}` : `creator_id=eq.${ref}`}&direction=eq.in&select=id&order=id.desc&limit=1`);
+  if (!last) return;
+  if (key) await write("aos_wa_chats?on_conflict=bd_id,chat_key", "POST", { bd_id: bdId, chat_key: key, read_id: last.id }, "resolution=merge-duplicates,return=minimal");
+  else await write(`aos_creators?id=eq.${ref}&bd_id=eq.${bdId}`, "PATCH", { wa_read_id: last.id });
 }
 
 const number = (bdId: string, patch: Partial<WaNumber> & { proxy_pass?: string | null }) => write("aos_wa_numbers?on_conflict=bd_id", "POST", { bd_id: bdId, ...patch }, "resolution=merge-duplicates,return=minimal");
@@ -89,20 +97,26 @@ export async function wantLogout(bdId: string): Promise<void> {
 }
 
 /** Puts a chat back in the list, after a deleted one gets a new message. */
-const showChat = (creatorId: string) => write(`aos_creators?id=eq.${creatorId}&wa_hidden_at=not.is.null`, "PATCH", { wa_hidden_at: null });
+const showChat = (bdId: string, ref: string) => {
+  const key = keyOf(ref);
+  return key ? write(`aos_wa_chats?bd_id=eq.${bdId}&chat_key=eq.${enc(key)}&hidden_at=not.is.null`, "PATCH", { hidden_at: null }) : write(`aos_creators?id=eq.${ref}&wa_hidden_at=not.is.null`, "PATCH", { wa_hidden_at: null });
+};
 
 /**
  * Empties one chat in Rezekii (owner, 19 Dec 2026). The text is wiped; the empty rows stay so the same message is not
  * taken in again. Anything still waiting is not sent. The phone's own WhatsApp is not touched.
  */
-export async function clearChat(bdId: string, creatorId: string): Promise<void> {
-  await write(`aos_wa_log?bd_id=eq.${bdId}&creator_id=eq.${creatorId}`, "PATCH", { status: "discarded", body: "" });
+export async function clearChat(bdId: string, ref: string): Promise<void> {
+  const key = keyOf(ref);
+  await write(`aos_wa_log?bd_id=eq.${bdId}&${key ? `creator_id=is.null&chat_key=eq.${enc(key)}` : `creator_id=eq.${ref}`}`, "PATCH", { status: "discarded", body: "" });
 }
 
-/** Empties the chat and takes it off the list. The creator stays. */
-export async function deleteChat(bdId: string, creatorId: string): Promise<void> {
-  await clearChat(bdId, creatorId);
-  await write(`aos_creators?id=eq.${creatorId}&bd_id=eq.${bdId}`, "PATCH", { wa_hidden_at: new Date().toISOString() });
+/** Empties the chat and takes it off the list. A creator stays. */
+export async function deleteChat(bdId: string, ref: string): Promise<void> {
+  await clearChat(bdId, ref);
+  const key = keyOf(ref);
+  if (key) await write("aos_wa_chats?on_conflict=bd_id,chat_key", "POST", { bd_id: bdId, chat_key: key, hidden_at: new Date().toISOString() }, "resolution=merge-duplicates,return=minimal");
+  else await write(`aos_creators?id=eq.${ref}&bd_id=eq.${bdId}`, "PATCH", { wa_hidden_at: new Date().toISOString() });
 }
 
 /** Puts a message in the queue (a first message or a reply). False when the number isn't connected or the creator has no WhatsApp number. */
@@ -111,7 +125,7 @@ export async function queueMessage(bdId: string, creatorId: string, body: string
   const [c] = await json<{ whatsapp: string | null }[]>(`aos_creators?id=eq.${creatorId}&bd_id=eq.${bdId}&select=whatsapp`);
   if (n?.state !== "connected" || !c?.whatsapp) return false;
   await write("aos_wa_log", "POST", { bd_id: bdId, creator_id: creatorId, direction: "out", body, status: "queued", by_name: by });
-  await showChat(creatorId);
+  await showChat(bdId, creatorId);
   return true;
 }
 
@@ -166,12 +180,15 @@ export async function sync(report: ReturnType<typeof readSync>) {
     const ours = nums.flatMap((o) => (o.bd_id !== n.bd_id && o.phone ? [o.phone] : []));
     return [nameOf.get(n.bd_id)!, [...creators.map((c) => c.whatsapp), ...ours]] as const;
   })));
+  // Every private chat, group, broadcast and status of a connected number goes to Rezekii (owner, 22 Dec 2026).
+  const all = nums.flatMap((n) => (n.state === "connected" ? nameOf.get(n.bd_id) ?? [] : []));
   const testing = nums.filter((n) => n.proxy_host && !n.proxy_ip && !n.proxy_error && stillWanted(n.proxy_wanted_at) && nameOf.has(n.bd_id));
   const proxyTests = await Promise.all(testing.map(async (n) => ({ instance: nameOf.get(n.bd_id)!, id: n.proxy_wanted_at, proxy: await proxyFor(n.bd_id, n) })));
   const linking = nums.filter((n) => n.state !== "connected" && n.link_phone && stillWanted(n.link_wanted_at) && nameOf.has(n.bd_id));
   const link = await Promise.all(linking.map(async (n) => ({ instance: nameOf.get(n.bd_id)!, id: n.link_wanted_at, phone: n.link_phone!, proxy: await proxyFor(n.bd_id, n) })));
   return {
     contacts,
+    all,
     proxyTests,
     logout: nums.flatMap((n) => (n.state === "connected" && logoutWanted(n.logout_wanted_at) ? nameOf.get(n.bd_id) ?? [] : [])),
     link,
@@ -186,12 +203,14 @@ export async function sync(report: ReturnType<typeof readSync>) {
   };
 }
 
-/** Keeps a message only when it is with one of this BD's creators. */
+/** Keeps a message: in the creator's chat when it is one of this BD's creators, otherwise as a chat of its own. */
 async function keep(m: SyncMessage, byInstance: Map<string, string>): Promise<void> {
   const bdId = byInstance.get(m.instance);
   if (!bdId || m.kind === "draft") return;
-  const [c] = await json<{ id: string }[]>(`aos_creators?whatsapp=eq.${m.contact}&bd_id=eq.${bdId}&select=id&limit=1`);
-  if (!c) return;
-  await write("aos_wa_log?on_conflict=external_id", "POST", { bd_id: bdId, creator_id: c.id, direction: m.direction, body: m.body, status: m.kind, external_id: m.externalId, at: m.at }, "resolution=ignore-duplicates,return=minimal");
-  if (m.direction === "in") await showChat(c.id);
+  const [c] = m.chatKind === "person" ? await json<{ id: string }[]>(`aos_creators?whatsapp=eq.${m.contact}&bd_id=eq.${bdId}&select=id&limit=1`) : [];
+  const row = c
+    ? { creator_id: c.id }
+    : { chat_key: m.contact, chat_kind: m.chatKind, chat_name: m.chatName, sender: m.direction === "in" && m.chatKind !== "person" ? m.sender : null };
+  await write("aos_wa_log?on_conflict=external_id", "POST", { bd_id: bdId, ...row, direction: m.direction, body: m.body, status: m.kind, external_id: m.externalId, at: m.at }, "resolution=ignore-duplicates,return=minimal");
+  if (m.direction === "in") await showChat(bdId, c ? c.id : `k:${m.contact}`);
 }

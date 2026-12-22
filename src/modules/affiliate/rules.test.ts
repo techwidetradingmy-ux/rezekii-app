@@ -105,10 +105,18 @@ test("category is the one with most of their sales", () => {
 test("a WhatsApp program's report keeps only what can be read", () => {
   const got = readSync({ numbers: [{ instance: "AI-1", state: "off", code: "k7qm-4xpd" }, { instance: "AI-2", state: "??" }, { instance: "AI-3", state: "off", code: "<b>" }], messages: [{ instance: "AI-1", contact: "+60 12-345 6789", kind: "received", body: " hi ", at: "bad" }, { instance: "AI-1", contact: "", kind: "sent", body: "x" }], results: [{ id: "1" }, { id: 2, ok: true }], proxies: [{ instance: "AI-2", error: "nonsense" }, { instance: "AI-3", error: "link_failed" }] }, new Date("2026-12-18T00:00:00Z"));
   assert.deepEqual(got.numbers, [{ instance: "AI-1", state: "off", phone: null, code: "K7QM4XPD" }, { instance: "AI-3", state: "off", phone: null, code: null }]);
-  assert.deepEqual(got.messages, [{ instance: "AI-1", contact: "60123456789", body: "hi", kind: "received", direction: "in", externalId: null, at: "2026-12-18T00:00:00.000Z" }]);
+  assert.deepEqual(got.messages, [{ instance: "AI-1", contact: "60123456789", chatKind: "person", chatName: null, sender: null, body: "hi", kind: "received", direction: "in", externalId: null, at: "2026-12-18T00:00:00.000Z" }]);
   assert.deepEqual(got.results, [{ id: 2, ok: true, externalId: null }]);
   assert.deepEqual(got.linkFailed, ["AI-3"]);
   assert.equal(instanceOf("AI 3"), "AI-3");
+});
+
+test("other chats, groups, broadcasts and status are kept as chats of their own", () => {
+  const got = readSync({ messages: [{ instance: "AI-1", contact: "120363-1@g.us", chatKind: "group", chatName: "Creators MY", sender: "Ali", kind: "received", body: "hi", at: "2026-12-22T00:00:00Z" }, { instance: "AI-1", contact: "status@broadcast", chatKind: "status", kind: "received", body: "x" }] });
+  assert.deepEqual(got.messages.map((m) => [m.contact, m.chatKind, m.chatName, m.sender]), [["120363-1@g.us", "group", "Creators MY", "Ali"], ["status@broadcast", "status", null, null]]);
+  const log = (id: number, chat_key: string, direction: "in" | "out", body: string) => ({ id, creator_id: null, chat_key, chat_kind: "person" as const, chat_name: "Hii", sender: null, direction, body, status: "received", at: `2026-12-22T0${id}:00:00Z` });
+  const chats = chatsOf([log(2, "60175783158", "in", "Hii again"), log(1, "60175783158", "in", "Hii")], new Map());
+  assert.deepEqual(chats.map((c) => [c.creator_id, c.kind, c.unread]), [["k:60175783158", "person", 2]]);
 });
 
 test("a phone number is read strictly", () => {
@@ -118,7 +126,7 @@ test("a phone number is read strictly", () => {
 });
 
 test("chats list the newest line and what has not been opened", () => {
-  const row = (id: number, creator_id: string, direction: "in" | "out", body: string, status = "received") => ({ id, creator_id, direction, body, status, at: `2026-12-21T0${id}:00:00Z` });
+  const row = (id: number, creator_id: string, direction: "in" | "out", body: string, status = "received") => ({ id, creator_id, chat_key: null, chat_kind: null, chat_name: null, sender: null, direction, body, status, at: `2026-12-21T0${id}:00:00Z` });
   const got = chatsOf([row(5, "a", "out", "unsent", "discarded"), row(4, "a", "in", "two"), row(3, "b", "out", "ok", "sent"), row(2, "a", "in", "one"), row(1, "b", "in", "hi")], new Map([["a", 2], ["b", 1]]));
   assert.deepEqual(got.map((c) => [c.creator_id, c.body, c.unread]), [["a", "two", 1], ["b", "ok", 0]]);
 });

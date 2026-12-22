@@ -8,6 +8,7 @@ import { fillTemplate, myDay, STAGE_NAME, TEMPLATE_INFO, templatesOf, tierOf, to
 import { LINK_FAILED, logoutWanted, stillWanted } from "@/modules/affiliate/wa-rules.ts";
 import type { AffiliateData, Creator } from "@/modules/affiliate/store.ts";
 import type { WaMessage, WaNumber, WaState } from "@/modules/affiliate/wa.ts";
+import type { Chat } from "@/modules/affiliate/wa-rules.ts";
 
 const QUICK: [TemplateKey, string][] = [["T2", "🎁 Sample"], ["T3", "📦 Sent"], ["T4", "🎬 Video"], ["T5", "💰 Sales"]];
 const STEPS: Stage[] = ["contacted", "replied", "sample", "showcase", "video", "sale"];
@@ -16,7 +17,8 @@ const clock = (at: string) => new Date(at).toLocaleString("en-MY", { day: "numer
 const hour = (h: number) => (h === 0 || h === 24 ? "12am" : h === 12 ? "12pm" : h < 12 ? `${h}am` : `${h - 12}pm`);
 const EMOJIS = "😀😃😄😁😆😅😂🤣😊😇🙂😉😍🥰😘😋😎🤗🤝🙏👍👏💪👋❤️💚🔥✨🎉🎁📦🛍️💰🌟✅📹🎬📲".match(/\p{Extended_Pictographic}(?:\uFE0F)?/gu) ?? [];
 const API = "/api/v2/admin/affiliate/wa";
-const FILTERS = [["all", "All"], ["unread", "Unread"], ["follow", "Follow up"]] as const;
+const FILTERS = [["all", "All"], ["unread", "Unread"], ["follow", "Follow up"], ["creator", "Creators"], ["person", "Others"], ["group", "Groups"], ["broadcast", "Broadcast"], ["status", "Status"]] as const;
+const KIND_TAG: Record<string, string> = { person: "Other contact", group: "Group", broadcast: "Broadcast", status: "Status" };
 type Filter = (typeof FILTERS)[number][0];
 /** Parts of WhatsApp that this page cannot do yet. */
 const LATER = "Not available yet.";
@@ -139,18 +141,22 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const mine = data.creators.filter((c) => c.bd_id === bd.id && c.whatsapp);
   const due = (c: Creator) => !!c.next_follow_on && c.next_follow_on <= myDay();
   const find = q.trim().replace(/^@/, "").toLowerCase();
+  // Every chat of the number: a creator's, or another contact, a group, a broadcast or status.
   const chats = (wa?.chats ?? []).flatMap((chat) => {
+    if (chat.kind !== "creator") return [{ chat, c: null as Creator | null, title: chat.name || (chat.creator_id.startsWith("k:") ? chat.creator_id.slice(2).split("@")[0] : "") }];
     const c = mine.find((x) => x.id === chat.creator_id);
-    return c ? [{ chat, c }] : [];
+    return c ? [{ chat, c, title: c.name || `@${c.handle}` }] : [];
   });
   const unreadChats = chats.filter((x) => x.chat.unread).length;
-  const shown = chats.filter(({ chat, c }) => (tab === "all" || (tab === "unread" && chat.unread > 0) || (tab === "follow" && due(c))) && (!find || `${c.handle} ${c.name ?? ""}`.toLowerCase().includes(find)));
+  const shown = chats.filter(({ chat, c, title }) => (tab === "all" || (tab === "unread" && chat.unread > 0) || (tab === "follow" && !!c && due(c)) || tab === chat.kind) && (!find || `${c?.handle ?? ""} ${title}`.toLowerCase().includes(find)));
   const creator = mine.find((c) => c.id === creatorId) ?? null;
-  const draftRow = creator && !find && tab === "all" && !chats.some((x) => x.c.id === creator.id) ? creator : null;
+  // A chat that is not a creator: shown read-only.
+  const other = creator ? null : chats.find((x) => x.c === null && x.chat.creator_id === creatorId) ?? null;
+  const draftRow = creator && !find && tab === "all" && !chats.some((x) => x.c?.id === creator.id) ? creator : null;
   const tier = creator ? tierOf(creator.month_gmv, creator.joined_on) : null;
   const todo = creator ? todoFor(creator, data.settings.protection_days) : null;
   // The server's last answer may still be for the chat opened before this one.
-  const messages = (wa?.messages ?? []).filter((m) => m.creator_id === creator?.id);
+  const messages = (wa?.messages ?? []).filter((m) => (creator ? m.creator_id === creator.id : other ? !m.creator_id && `k:${m.chat_key}` === creatorId : false));
   const at = creator ? STEPS.indexOf(creator.stage) : -1;
   const leaving = logoutWanted(numberOf(bd.id)?.logout_wanted_at);
   const logout = () => { if (window.confirm(`Log out ${bd.name}'s WhatsApp?`)) void post({ action: "logout" }); };
@@ -218,8 +224,8 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
       </div>
       {error && <p className="aos-wa-error" role="alert">{error}</p>}
         <div className="aos-wp">
-          <div className={`aos-wp-phone aos-wp-web${creator ? " open" : ""}${!creator && wa && !connected ? " solo" : ""}`}>
-            {!creator && wa && !connected ? connect : (
+          <div className={`aos-wp-phone aos-wp-web${creator || other ? " open" : ""}${!creator && !other && wa && !connected ? " solo" : ""}`}>
+            {!creator && !other && wa && !connected ? connect : (
               <>
                 <div className="aos-wp-pane">
                   <div className="aos-wp-top">
@@ -244,19 +250,38 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
                         <span className="who"><b>{draftRow.name || `@${draftRow.handle}`}</b><small>Type a message to start</small></span>
                       </button>
                     )}
-                    {shown.slice(0, limit).map(({ chat, c }) => (
-                      <button key={c.id} type="button" className={`aos-wp-row${c.id === creatorId ? " active" : ""}`} onClick={() => { setCreatorId(c.id); clear(); }} onContextMenu={(e) => { e.preventDefault(); setMenu({ id: c.id, x: Math.min(e.clientX, window.innerWidth - 232), y: Math.min(e.clientY, window.innerHeight - 110) }); }}>
-                        <span className="aos-wa-face">{initial(c.name || c.handle)}</span>
-                        <span className="who"><b>{c.name || `@${c.handle}`}</b><small>{chat.direction === "out" && chat.body ? "✓ " : ""}{chat.body}</small></span>
+                    {shown.slice(0, limit).map(({ chat, c, title }) => (
+                      <button key={chat.creator_id} type="button" className={`aos-wp-row${chat.creator_id === creatorId ? " active" : ""}`} onClick={() => { setCreatorId(chat.creator_id); clear(); }} onContextMenu={(e) => { e.preventDefault(); setMenu({ id: chat.creator_id, x: Math.min(e.clientX, window.innerWidth - 232), y: Math.min(e.clientY, window.innerHeight - 110) }); }}>
+                        <span className="aos-wa-face">{initial(title || "?")}</span>
+                        <span className="who"><b>{title}{!c && <em className="aos-wp-kind">{KIND_TAG[chat.kind]}</em>}</b><small>{chat.direction === "out" && chat.body ? "✓ " : ""}{chat.body}</small></span>
                         <span className={`meta${chat.unread ? " new" : ""}`}>{listTime(chat.at)}{chat.unread > 0 && <i>{chat.unread}</i>}</span>
                       </button>
                     ))}
-                    {!shown.length && !draftRow && <p className="aos-wa-none">{tab === "unread" ? "No unread messages." : tab === "follow" ? "No follow-up due." : chats.length ? "No chats match." : "Chats show here when a creator writes."}</p>}
+                    {!shown.length && !draftRow && <p className="aos-wa-none">{tab === "unread" ? "No unread messages." : tab === "follow" ? "No follow-up due." : chats.length ? "No chats match." : "Chats show here when someone writes."}</p>}
                     {shown.length > limit && <button type="button" className="ad-btn-ghost" onClick={() => setLimit(limit + 50)}>Show more ({shown.length - limit})</button>}
                   </div>
                 </div>
                 <div className="aos-wp-chatpane">
-                  {creator ? (
+                  {other && (
+                    <>
+                      <div className="aos-wp-top chat">
+                        <button type="button" className="back" aria-label="Back to chats" onClick={() => { setCreatorId(""); clear(); }}>←</button>
+                        <span className="aos-wa-face">{initial(other.title || "?")}</span>
+                        <span className="who"><b>{other.title}</b><small>{KIND_TAG[other.chat.kind]}</small></span>
+                      </div>
+                      <div className="aos-wp-msgs">
+                        {messages.length ? messages.map((m) => (
+                          <p key={m.id} className={`aos-wa-bubble${m.direction === "out" ? " out" : ""}`}>
+                            {m.direction === "in" && m.sender && other.chat.kind === "group" && <strong className="aos-wp-sender">{m.sender}</strong>}
+                            {m.body}
+                            <small>{clock(m.at)}</small>
+                          </p>
+                        )) : <span className="aos-wp-pill">No messages yet.</span>}
+                      </div>
+                      <p className="aos-wp-lock">Read only. Reply from the phone for now.</p>
+                    </>
+                  )}
+                  {other ? null : creator ? (
                     <>
                       <div className="aos-wp-top chat">
                         <button type="button" className="back" aria-label="Back to chats" onClick={() => { setCreatorId(""); clear(); }}>←</button>
@@ -305,6 +330,14 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
                 {QUICK.map(([k, label]) => <button key={k} type="button" title={TEMPLATE_INFO[k].name} className={k === key ? "on" : ""} onClick={() => fill(k)}>{label}</button>)}
               </div>
               <button type="button" className="ad-btn-ghost" onClick={() => onOpen(creator.id)}>Open profile</button>
+            </section>
+          ) : other ? (
+            <section className="aos-wp-side">
+              <div className="aos-wa-tier">
+                <small>{KIND_TAG[other.chat.kind].toUpperCase()}</small>
+                <strong>{other.title}</strong>
+                <small>Not in the creator list, so there is no sales or progress here.</small>
+              </div>
             </section>
           ) : wa ? <IpCard key={bd.id} n={mineNow} busy={busy} save={(v) => post({ action: "proxy", ...v })} /> : null}
         </div>
