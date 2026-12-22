@@ -44,7 +44,8 @@ export type SyncProxyTest = { instance: string; id: string; ip: string | null; c
 export const LINK_FAILED = "WhatsApp did not give a code. Try again.";
 
 /** One report from the program. Anything unreadable is dropped, not guessed. */
-export function readSync(v: Record<string, unknown>, now = new Date()): { numbers: SyncNumber[]; messages: SyncMessage[]; results: SyncResult[]; linkFailed: string[]; proxyTests: SyncProxyTest[] } {
+export type SyncPhoto = { instance: string; contact: string; url: string };
+export function readSync(v: Record<string, unknown>, now = new Date()): { numbers: SyncNumber[]; messages: SyncMessage[]; results: SyncResult[]; linkFailed: string[]; proxyTests: SyncProxyTest[]; photos: SyncPhoto[] } {
   const list = (k: string) => (Array.isArray(v[k]) ? (v[k] as unknown[]).slice(0, 500) : []).filter((r): r is Record<string, unknown> => !!r && typeof r === "object");
   const numbers = list("numbers").flatMap((r): SyncNumber[] => {
     const state = r.state === "connected" || r.state === "off" ? r.state : null;
@@ -70,7 +71,13 @@ export function readSync(v: Record<string, unknown>, now = new Date()): { number
     if (!instance || !id) return [];
     return [{ instance, id, ip: /^[0-9a-f.:]{7,45}$/i.test(ip) ? ip : null, country: /^[A-Z]{2}$/.test(country) ? country : null }];
   });
-  return { numbers, messages, results, linkFailed, proxyTests };
+  // A profile photo: a contact's number or chat id, or "me" for the number's own. Only https links are kept.
+  const photos = list("photos").flatMap((r): SyncPhoto[] => {
+    const instance = text(r.instance, 40), url = text(r.url, 1000);
+    const contact = r.contact === "me" ? "me" : /[@:]/.test(String(r.contact ?? "")) ? text(r.contact, 120).replace(/[^0-9A-Za-z@._:-]/g, "") : digits(r.contact);
+    return instance && contact && /^https:\/\/[^\s"'<>]+$/.test(url) ? [{ instance, contact, url }] : [];
+  });
+  return { numbers, messages, results, linkFailed, proxyTests, photos };
 }
 
 export type LogRow = { id: number; creator_id: string | null; chat_key: string | null; chat_kind: ChatKind | null; chat_name: string | null; sender: string | null; direction: "in" | "out"; body: string; status: string; at: string };

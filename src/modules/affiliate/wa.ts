@@ -17,6 +17,8 @@ export type WaState = {
   chats: Chat[];
   /** The open chat, oldest first. */
   messages: WaMessage[];
+  /** Profile photo links by contact number or chat id; "me" is this BD's own. */
+  photos: Record<string, string>;
 };
 
 type Setup = { key_hash: string | null; seen_at: string | null };
@@ -32,17 +34,18 @@ const numbers = () => json<WaNumber[]>("aos_wa_numbers?select=bd_id,state,phone,
 
 export async function waState(bdId: string, chatRef: string | null): Promise<WaState> {
   const key = chatRef ? keyOf(chatRef) : null;
-  const [s, nums, rows, messages, creators, others] = await Promise.all([
+  const [s, nums, rows, messages, creators, others, photos] = await Promise.all([
     setup(),
     numbers(),
     json<LogRow[]>(`aos_wa_log?bd_id=eq.${bdId}&or=(creator_id.not.is.null,chat_key.not.is.null)&select=id,creator_id,chat_key,chat_kind,chat_name,sender,direction,body,status,at&order=at.desc,id.desc&limit=2000`),
     chatRef ? json<WaMessage[]>(`aos_wa_log?bd_id=eq.${bdId}&${key ? `creator_id=is.null&chat_key=eq.${enc(key)}` : `creator_id=eq.${chatRef}`}&status=not.in.(discarded,draft)&select=${LOG}&order=at.desc,id.desc&limit=1000`) : Promise.resolve([] as WaMessage[]),
     json<{ id: string; wa_read_id: number | null; wa_hidden_at: string | null }[]>(`aos_creators?bd_id=eq.${bdId}&or=(wa_read_id.not.is.null,wa_hidden_at.not.is.null)&select=id,wa_read_id,wa_hidden_at&limit=1000`),
     json<{ chat_key: string; read_id: number | null; hidden_at: string | null }[]>(`aos_wa_chats?bd_id=eq.${bdId}&select=chat_key,read_id,hidden_at&limit=2000`),
+    json<{ contact: string; url: string }[]>(`aos_wa_photos?bd_id=eq.${bdId}&select=contact,url&limit=3000`).catch(() => []),
   ]);
   const hidden = new Set([...creators.filter((c) => c.wa_hidden_at).map((c) => c.id), ...others.filter((c) => c.hidden_at).map((c) => `k:${c.chat_key}`)]);
   const read = new Map<string, number>([...creators.map((c) => [c.id, c.wa_read_id ?? 0] as const), ...others.map((c) => [`k:${c.chat_key}`, c.read_id ?? 0] as const)]);
-  return { online: online(s.seen_at), numbers: nums, chats: chatsOf(rows, read).filter((c) => !hidden.has(c.creator_id)), messages: messages.reverse() };
+  return { online: online(s.seen_at), numbers: nums, chats: chatsOf(rows, read).filter((c) => !hidden.has(c.creator_id)), messages: messages.reverse(), photos: Object.fromEntries(photos.map((p) => [p.contact, p.url])) };
 }
 
 /** Marks a chat as opened, up to its newest message. */
@@ -177,6 +180,8 @@ export async function sync(report: ReturnType<typeof readSync>) {
     // The program may already have reported this message as seen, which holds its id: the outcome is still recorded.
     await write(at, "PATCH", { status, external_id: r.externalId }).catch(() => write(at, "PATCH", { status }));
   }
+  const photoRows = report.photos.flatMap((p) => (byInstance.has(p.instance) ? [{ bd_id: byInstance.get(p.instance)!, contact: p.contact, url: p.url, updated_at: new Date().toISOString() }] : []));
+  if (photoRows.length) await write("aos_wa_photos?on_conflict=bd_id,contact", "POST", photoRows, "resolution=merge-duplicates,return=minimal");
   for (const m of report.messages) await keep(m, byInstance);
   const nums = await numbers();
 

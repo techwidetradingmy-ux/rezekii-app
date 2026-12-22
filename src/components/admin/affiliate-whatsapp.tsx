@@ -170,6 +170,12 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
     setAsk(null);
   };
   const initial = (s: string) => s.charAt(0).toUpperCase();
+  const photos = wa?.photos ?? {};
+  /** Round face: the WhatsApp profile photo when we have one, otherwise the first letter. */
+  const face = (name: string, contact?: string | null, cls = "") => {
+    const url = contact ? photos[contact.startsWith("k:") ? contact.slice(2) : contact.replace(/\D/g, "") || contact] : undefined;
+    return <span className={`aos-wa-face${cls ? ` ${cls}` : ""}`}>{url ? <img src={url} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = "none"; }} /> : null}<span className="ltr">{initial(name)}</span></span>;
+  };
   const bubble = (m: WaMessage) => (
     <p key={m.id} className={`aos-wa-bubble${m.bd_id === bd.id && m.direction === "out" ? " out" : ""}`}>
       {m.body}
@@ -229,7 +235,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
               <>
                 <div className="aos-wp-pane">
                   <div className="aos-wp-top">
-                    <span className="aos-wa-face me">{initial(bd.name)}</span>
+                    {face(bd.name, "me", "me")}
                     <small className="aos-wp-status" title={mineNow?.proxy_ip ?? ""}>{connected ? "● Connected" : "○ Not connected"}</small>
                     <button type="button" aria-label="Menu" aria-expanded={more} onClick={() => setMore(!more)}>⋮</button>
                   </div>
@@ -246,13 +252,13 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
                   <div className="aos-wp-list">
                     {draftRow && (
                       <button type="button" className="aos-wp-row active" onClick={() => undefined}>
-                        <span className="aos-wa-face">{initial(draftRow.name || draftRow.handle)}</span>
+                        {face(draftRow.name || draftRow.handle, draftRow.whatsapp)}
                         <span className="who"><b>{draftRow.name || `@${draftRow.handle}`}</b><small>Type a message to start</small></span>
                       </button>
                     )}
                     {shown.slice(0, limit).map(({ chat, c, title }) => (
                       <button key={chat.creator_id} type="button" className={`aos-wp-row${chat.creator_id === creatorId ? " active" : ""}`} onClick={() => { setCreatorId(chat.creator_id); clear(); }} onContextMenu={(e) => { e.preventDefault(); setMenu({ id: chat.creator_id, x: Math.min(e.clientX, window.innerWidth - 232), y: Math.min(e.clientY, window.innerHeight - 110) }); }}>
-                        <span className="aos-wa-face">{initial(title || "?")}</span>
+                        {face(title || "?", c?.whatsapp ?? chat.creator_id)}
                         <span className="who"><b>{title}{!c && <em className="aos-wp-kind">{KIND_TAG[chat.kind]}</em>}</b><small>{chat.direction === "out" && chat.body ? "✓ " : ""}{chat.body}</small></span>
                         <span className={`meta${chat.unread ? " new" : ""}`}>{listTime(chat.at)}{chat.unread > 0 && <i>{chat.unread}</i>}</span>
                       </button>
@@ -266,7 +272,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
                     <>
                       <div className="aos-wp-top chat">
                         <button type="button" className="back" aria-label="Back to chats" onClick={() => { setCreatorId(""); clear(); }}>←</button>
-                        <span className="aos-wa-face">{initial(other.title || "?")}</span>
+                        {face(other.title || "?", other.chat.creator_id)}
                         <span className="who"><b>{other.title}</b><small>{KIND_TAG[other.chat.kind]}</small></span>
                       </div>
                       <div className="aos-wp-msgs">
@@ -296,7 +302,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
                     <>
                       <div className="aos-wp-top chat">
                         <button type="button" className="back" aria-label="Back to chats" onClick={() => { setCreatorId(""); clear(); }}>←</button>
-                        <span className="aos-wa-face">{initial(creator.name || creator.handle)}</span>
+                        {face(creator.name || creator.handle, creator.whatsapp)}
                         <span className="who"><b>{creator.name || `@${creator.handle}`}</b><small>@{creator.handle}{creator.whatsapp ? ` · ${creator.whatsapp}` : ""}</small></span>
                       </div>
                       <div className="aos-wp-msgs">
