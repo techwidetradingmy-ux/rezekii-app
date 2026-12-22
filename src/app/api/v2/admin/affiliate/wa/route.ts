@@ -59,9 +59,9 @@ export async function POST(req: NextRequest) {
       if (!creator) return no("Which chat?");
       await (b.action === "read" ? markRead : b.action === "clear-chat" ? clearChat : deleteChat)(bd, creator);
     } else if (b.action === "send") {
-      const creator = id(b.creatorId), body = String(b.body ?? "").trim().slice(0, 4000);
-      if (!creator || !body) return no("Write a message first.");
-      if (!(await queueMessage(bd, creator, body, actorName(user.email)))) return no("This number is not connected, or the creator has not written to it yet.");
+      const target = chat(b.creatorId), body = String(b.body ?? "").trim().slice(0, 4000);
+      if (!target || !body) return no("Write a message first.");
+      if (!(await queueMessage(bd, target, body, actorName(user.email)))) return no("This number is not connected, or this chat cannot be written to.");
     } else return no("Unknown action.");
     return NextResponse.json({ ok: true });
   } catch (err) {

@@ -163,7 +163,7 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
   const clear = () => { setText(""); setKey(null); setEmoji(false); };
   const pick = (id: string) => { setBdId(id); setCreatorId(""); setQ(""); setTab("all"); setPhone(""); setMore(false); setLimit(50); clear(); };
   const fill = (k: TemplateKey) => { setKey(k); if (creator) setText(fillTemplate(templatesOf(data.settings.templates)[k], { Nama: creator.name || creator.handle, BD: bd.name, Komisen: `${data.settings.commission_pct}%` })); };
-  const send = async () => { if (creator && (await post({ action: "send", creatorId: creator.id, body: text }))) clear(); };
+  const send = async () => { const to = creator?.id ?? (other && (other.chat.kind === "person" || other.chat.kind === "group") ? other.chat.creator_id : ""); if (to && (await post({ action: "send", creatorId: to, body: text }))) clear(); };
   const remove = async () => {
     if (!ask || !(await post({ action: ask.action, creatorId: ask.id }))) return;
     if (ask.action === "delete-chat" && ask.id === creatorId) setCreatorId("");
@@ -278,7 +278,18 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
                           </p>
                         )) : <span className="aos-wp-pill">No messages yet.</span>}
                       </div>
-                      <p className="aos-wp-lock">Read only. Reply from the phone for now.</p>
+                      {!connected ? <p className="aos-wp-lock">{bd.name}'s number is not connected.</p> : other.chat.kind !== "person" && other.chat.kind !== "group"
+                        ? <p className="aos-wp-lock">{other.chat.kind === "status" ? "Status updates are view only." : "Broadcasts are view only."}</p>
+                        : <div className="aos-wp-send">
+                          <div className="in">
+                            <button type="button" aria-label="Emoji" className={emoji ? "on" : ""} onClick={() => setEmoji(!emoji)}>🙂</button>
+                            <textarea rows={text ? 5 : 1} aria-label="Message" value={text} maxLength={4000} placeholder="Type a message" onChange={(e) => setText(e.target.value)} />
+                            <button type="button" disabled title={LATER} aria-label="Attach">📎</button>
+                          </div>
+                          {text.trim()
+                            ? <button type="button" className="round" aria-label="Send" disabled={busy || !connected} onClick={() => void send()}>➤</button>
+                            : <button type="button" className="round" disabled title={LATER} aria-label="Voice message">🎤</button>}
+                        </div>}
                     </>
                   )}
                   {other ? null : creator ? (

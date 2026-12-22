@@ -119,13 +119,23 @@ export async function deleteChat(bdId: string, ref: string): Promise<void> {
   else await write(`aos_creators?id=eq.${ref}&bd_id=eq.${bdId}`, "PATCH", { wa_hidden_at: new Date().toISOString() });
 }
 
-/** Puts a message in the queue (a first message or a reply). False when the number isn't connected or the creator has no WhatsApp number. */
-export async function queueMessage(bdId: string, creatorId: string, body: string, by: string): Promise<boolean> {
+/** Puts a message in the queue (a first message or a reply). `ref` is a creator id, or "k:<key>" for another contact or a group. False when the number isn't connected or the chat cannot be written to. */
+export async function queueMessage(bdId: string, ref: string, body: string, by: string): Promise<boolean> {
   const [n] = await json<{ state: string }[]>(`aos_wa_numbers?bd_id=eq.${bdId}&select=state`);
-  const [c] = await json<{ whatsapp: string | null }[]>(`aos_creators?id=eq.${creatorId}&bd_id=eq.${bdId}&select=whatsapp`);
-  if (n?.state !== "connected" || !c?.whatsapp) return false;
-  await write("aos_wa_log", "POST", { bd_id: bdId, creator_id: creatorId, direction: "out", body, status: "queued", by_name: by });
-  await showChat(bdId, creatorId);
+  if (n?.state !== "connected") return false;
+  if (ref.startsWith("k:")) {
+    const key = ref.slice(2);
+    // Only a private chat or a group can be written to; broadcasts and status are read only, as in WhatsApp Desktop.
+    const [last] = await json<{ chat_kind: string | null }[]>(`aos_wa_log?bd_id=eq.${bdId}&chat_key=eq.${enc(key)}&select=chat_kind&order=at.desc,id.desc&limit=1`);
+    if (!last || (last.chat_kind !== "person" && last.chat_kind !== "group")) return false;
+    await write("aos_wa_log", "POST", { bd_id: bdId, chat_key: key, chat_kind: last.chat_kind, direction: "out", body, status: "queued", by_name: by });
+    await showChat(bdId, ref);
+    return true;
+  }
+  const [c] = await json<{ whatsapp: string | null }[]>(`aos_creators?id=eq.${ref}&bd_id=eq.${bdId}&select=whatsapp`);
+  if (!c?.whatsapp) return false;
+  await write("aos_wa_log", "POST", { bd_id: bdId, creator_id: ref, direction: "out", body, status: "queued", by_name: by });
+  await showChat(bdId, ref);
   return true;
 }
 
@@ -171,8 +181,8 @@ export async function sync(report: ReturnType<typeof readSync>) {
   const nums = await numbers();
 
   // Claimed in one step, so a message is handed out once.
-  const queued = await json<{ id: number; bd_id: string; creator_id: string; body: string }[]>("aos_wa_log?status=eq.queued&select=id,bd_id,creator_id,body", { method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify({ status: "sending" }) });
-  const phones = queued.length ? await json<{ id: string; whatsapp: string | null }[]>(`aos_creators?id=in.(${queued.map((q) => q.creator_id).join(",")})&select=id,whatsapp`) : [];
+  const queued = await json<{ id: number; bd_id: string; creator_id: string | null; chat_key: string | null; body: string }[]>("aos_wa_log?status=eq.queued&select=id,bd_id,creator_id,chat_key,body", { method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify({ status: "sending" }) });
+  const phones = queued.some((q) => q.creator_id) ? await json<{ id: string; whatsapp: string | null }[]>(`aos_creators?id=in.(${queued.flatMap((q) => (q.creator_id ? [q.creator_id] : [])).join(",")})&select=id,whatsapp`) : [];
   const nameOf = new Map(bds.map((b) => [b.id, instanceOf(b.name)]));
   // The only numbers whose messages the program may pass on: that BD's creators, and our other numbers.
   const contacts = Object.fromEntries(await Promise.all(nums.filter((n) => n.state === "connected" && nameOf.has(n.bd_id)).map(async (n) => {
@@ -193,7 +203,7 @@ export async function sync(report: ReturnType<typeof readSync>) {
     logout: nums.flatMap((n) => (n.state === "connected" && logoutWanted(n.logout_wanted_at) ? nameOf.get(n.bd_id) ?? [] : [])),
     link,
     send: queued.flatMap((q) => {
-      const instance = nameOf.get(q.bd_id), to = phones.find((p) => p.id === q.creator_id)?.whatsapp;
+      const instance = nameOf.get(q.bd_id), to = q.creator_id ? phones.find((p) => p.id === q.creator_id)?.whatsapp : q.chat_key;
       return instance && to ? [{ id: q.id, instance, to, text: q.body }] : [];
     }),
     // Rezekii no longer warms numbers up or drafts replies; the program is told so every time.
