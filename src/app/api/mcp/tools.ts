@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { listPostsFull, PostToolError, type ListArgs } from "@/modules/ai/post-tools.ts";
 import { ToolError, type Tool } from "@/modules/ai/mcp.ts";
 import { postsLastHour } from "@/modules/ai/connections.ts";
 import { isTikTokKey, openIdOf } from "@/modules/social/picker.ts";
@@ -211,19 +212,28 @@ export function mcpTools(origin: string, userId: string): Tool[] {
     {
       name: "list_posts",
       title: "List Posts",
-      description: "The user's posts with each channel's state (draft, scheduled, posting, posted, failed, fbdraft, removed), its reason when it failed, its link once posted, and the post_id to cancel or retry it.",
-      inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 100, description: "How many posts (default 20)." } }, additionalProperties: false },
+      description: "Every post of the user, old ones too (no day or count limit), newest first by created_at. Each has post_id, app, state (draft, scheduled, publishing, processing, posted, failed, cancelled, removed), the FULL caption, first_comment, ai_label, video_url (the original link, or a 6-hour link to the stored upload), scheduled_at, posted_at, link once posted, error, and can_edit (true for draft/scheduled/failed). Filter by post_id, app, status, since/until (dates like 2026-11-05, Malaysia time, on created_at) or caption_contains; page with offset and limit (max 200); has_more says whether more follow.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          post_id: { type: "string", description: "Only this post." },
+          app: { type: "string", enum: APPS },
+          status: { type: "string", description: "draft, scheduled, publishing, processing, posted, failed, cancelled or removed." },
+          since: { type: "string", description: "Created on or after this date or time (2026-11-05 means 00:00 Malaysia time)." },
+          until: { type: "string", description: "Created before this date or time." },
+          caption_contains: { type: "string", description: "Words the caption contains." },
+          offset: { type: "integer", minimum: 0, description: "Skip this many posts (default 0)." },
+          limit: { type: "integer", minimum: 1, maximum: 200, description: "How many posts (default 20)." },
+        },
+        additionalProperties: false,
+      },
       annotations: { readOnlyHint: true, openWorldHint: false },
       run: async (a) => {
-        const d = await call(origin, publishSetup, "/api/v2/publish?part=posts");
-        const limit = typeof a.limit === "number" ? Math.min(100, Math.max(1, Math.floor(a.limit))) : 20;
-        const posts = (d.posts as Data[]).slice(0, limit).map((p) => ({
-          post_key: p.key,
-          at: p.at,
-          caption: str(p.caption, 300),
-          channels: (p.channels as Data[]).map((c) => ({ app: c.kind, post_id: c.id, channel_id: c.account, channel: c.name, state: c.state, note: c.note || undefined, link: c.permalink ?? undefined, can_cancel: c.canCancel, can_retry: c.canRetry, comment_failed: c.commentFailed || undefined })),
-        }));
-        return { posts, count: posts.length };
+        try {
+          return await listPostsFull(userId, a as ListArgs);
+        } catch (e) {
+          throw e instanceof PostToolError ? new ToolError(e.message) : e;
+        }
       },
     },
     {
