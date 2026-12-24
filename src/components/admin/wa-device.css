@@ -1,0 +1,120 @@
+.rz-device-btn {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: linear-gradient(110deg, #009d62, #00593e);
+  color: white;
+  padding: 12px 18px;
+  border-radius: 28px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+dialog.rz-device {
+  margin: auto;
+  border: 0;
+  padding: 0;
+  background: #fff;
+  color: #14221f;
+  border-radius: 24px;
+  width: min(910px, 95vw);
+  max-height: 94dvh;
+  box-shadow: 0 16px 70px #062d2440;
+  overflow: auto;
+}
+.rz-device::backdrop {
+  background: #062d2466;
+  backdrop-filter: blur(3px);
+}
+.rz-head,
+.rz-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 1px solid #e4eee9;
+}
+.rz-head {
+  padding: 12px 20px;
+  font-size: 20px;
+}
+.rz-head button,
+.rz-screen button {
+  cursor: pointer;
+  color: #06553c;
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+  padding: 6px 13px;
+  font-weight: 700;
+}
+.rz-head button {
+  font-size: 23px;
+}
+.rz-device-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 40%) 1fr;
+}
+.rz-detail {
+  padding: 24px;
+  font-size: 14px;
+}
+.rz-detail p {
+  line-height: 1.5;
+  color: #465d55;
+  margin: 18px 0;
+}
+.rz-detail button {
+  margin: 5px 6px 0 0;
+}
+.rz-line strong {
+  color: #08664c;
+  text-align: right;
+  font-size: 13px;
+}
+.rz-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #e2f5ec;
+  gap: 10px;
+  padding: 15px;
+  min-height: 210px;
+}
+.rz-screen img {
+  display: block;
+  max-width: 100%;
+  max-height: 68dvh;
+  width: auto;
+  height: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+  border-radius: 14px;
+  box-shadow: 0 0 0 4px #132620;
+}
+@media (max-width: 700px) {
+  .rz-device-grid {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .rz-detail {
+    padding: 14px;
+  }
+  .rz-line {
+    padding: 7px 0;
+  }
+  .rz-screen img {
+    max-height: 55dvh;
+  }
+  .rz-head {
+    padding: 6px 12px;
+  }
+  .rz-detail p {
+    margin: 10px 0;
+  }
+}

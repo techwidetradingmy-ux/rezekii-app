@@ -1,0 +1,9 @@
+{
+  "name": "rezekii-office-device",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@roamhq/wrtc": "0.10.0",
+    "sharp": "0.34.5"
+  }
+}
