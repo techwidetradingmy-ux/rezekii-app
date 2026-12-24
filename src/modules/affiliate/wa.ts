@@ -183,6 +183,14 @@ export async function sync(report: ReturnType<typeof readSync>) {
   const photoRows = report.photos.flatMap((p) => (byInstance.has(p.instance) ? [{ bd_id: byInstance.get(p.instance)!, contact: p.contact, url: p.url, updated_at: new Date().toISOString() }] : []));
   if (photoRows.length) await write("aos_wa_photos?on_conflict=bd_id,contact", "POST", photoRows, "resolution=merge-duplicates,return=minimal");
   for (const m of report.messages) await keep(m, byInstance);
+  // A rename may arrive after message deduplication, or without a new message.
+  // Only touch the matching account's group title, never its read state or message text.
+  for (const { instance, contact, name } of report.groupNames) {
+    const id = byInstance.get(instance);
+    if (!id) continue;
+    const path = "aos_wa_log?bd_id=eq." + enc(id) + "&chat_kind=eq.group&chat_key=eq." + enc(contact);
+    await write(path, "PATCH", { chat_name: name });
+  }
   const nums = await numbers();
 
   // Claimed in one step, so a message is handed out once.
@@ -202,6 +210,7 @@ export async function sync(report: ReturnType<typeof readSync>) {
   const linking = nums.filter((n) => n.state !== "connected" && n.link_phone && stillWanted(n.link_wanted_at) && nameOf.has(n.bd_id));
   const link = await Promise.all(linking.map(async (n) => ({ instance: nameOf.get(n.bd_id)!, id: n.link_wanted_at, phone: n.link_phone!, proxy: await proxyFor(n.bd_id, n) })));
   return {
+    groupNamesSupported: true,
     contacts,
     all,
     proxyTests,

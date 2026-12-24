@@ -44,8 +44,9 @@ export type SyncProxyTest = { instance: string; id: string; ip: string | null; c
 export const LINK_FAILED = "WhatsApp did not give a code. Try again.";
 
 /** One report from the program. Anything unreadable is dropped, not guessed. */
+export type GroupName = { instance: string; contact: string; name: string };
 export type SyncPhoto = { instance: string; contact: string; url: string };
-export function readSync(v: Record<string, unknown>, now = new Date()): { numbers: SyncNumber[]; messages: SyncMessage[]; results: SyncResult[]; linkFailed: string[]; proxyTests: SyncProxyTest[]; photos: SyncPhoto[] } {
+export function readSync(v: Record<string, unknown>, now = new Date()): { numbers: SyncNumber[]; messages: SyncMessage[]; results: SyncResult[]; linkFailed: string[]; proxyTests: SyncProxyTest[]; photos: SyncPhoto[]; groupNames: GroupName[] } {
   const list = (k: string) => (Array.isArray(v[k]) ? (v[k] as unknown[]).slice(0, 500) : []).filter((r): r is Record<string, unknown> => !!r && typeof r === "object");
   const numbers = list("numbers").flatMap((r): SyncNumber[] => {
     const state = r.state === "connected" || r.state === "off" ? r.state : null;
@@ -77,7 +78,13 @@ export function readSync(v: Record<string, unknown>, now = new Date()): { number
     const contact = r.contact === "me" ? "me" : /[@:]/.test(String(r.contact ?? "")) ? text(r.contact, 120).replace(/[^0-9A-Za-z@._:-]/g, "") : digits(r.contact);
     return instance && contact && /^https:\/\/[^\s"'<>]+$/.test(url) ? [{ instance, contact, url }] : [];
   });
-  return { numbers, messages, results, linkFailed, proxyTests, photos };
+  const groups = new Map<string, GroupName>();
+  for (const r of list("groupNames")) {
+    const instance = text(r.instance, 40), contact = text(r.contact, 120), name = text(r.name, 240);
+    if (!instance || !/^\d+(?:-\d+)?@g\.us$/.test(contact) || !name || name === contact || name === contact.split("@")[0]) continue;
+    groups.set(instance + ":" + contact, { instance, contact, name });
+  }
+  return { numbers, messages, results, linkFailed, proxyTests, photos, groupNames: [...groups.values()] };
 }
 
 export type LogRow = { id: number; creator_id: string | null; chat_key: string | null; chat_kind: ChatKind | null; chat_name: string | null; sender: string | null; direction: "in" | "out"; body: string; status: string; at: string };

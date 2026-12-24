@@ -169,3 +169,14 @@ test("IP test results: an unreadable address counts as not connected", () => {
   const out = readSync({ proxyTests: [{ instance: "A", id: "2026-12-21T00:00:00+00:00", ip: "203.0.113.25", country: "my" }, { instance: "B", id: "x", ip: "<b>" }] });
   assert.deepEqual(out.proxyTests.map((t) => [t.instance, t.ip, t.country]), [["A", "203.0.113.25", "MY"], ["B", null, null]]);
 });
+test("group metadata works without a message, scopes names by instance and ignores placeholders", () => {
+  const group = { instance: "BD2", contact: "120363-1@g.us", name: "Team" };
+  const got = readSync({ groupNames: [
+    group, { ...group, instance: "BD1" }, { ...group, name: " Updated " },
+    { ...group, name: "" }, { ...group, name: "120363-1" }, { ...group, name: group.contact },
+    { ...group, contact: "123@s.whatsapp.net" }, { ...group, instance: "" },
+  ] });
+  assert.deepEqual(got.groupNames, [{ ...group, name: "Updated" }, { ...group, instance: "BD1" }]);
+  assert.deepEqual(got.messages, []);
+  assert.deepEqual(readSync({}).groupNames, []);
+});
