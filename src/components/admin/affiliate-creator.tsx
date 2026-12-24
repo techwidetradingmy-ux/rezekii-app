@@ -156,7 +156,7 @@ export function CreatorDetail({ creator: c, data, done, post, onBack }: Act & { 
             {c.whatsapp
               ? data.bds.some((b) => b.id === c.bd_id && b.active)
                 ? <Link className="ad-btn-ghost" href={`/admin/affiliate/whatsapp?bd=${c.bd_id}&chat=${c.id}`}>Open WhatsApp</Link>
-                : <a className="ad-btn-ghost" href={`https://wa.me/${c.whatsapp}`} target="_blank" rel="noreferrer">Open WhatsApp</a>
+                : <Link className="ad-btn-ghost" href="/admin/affiliate/whatsapp" title="Assign an active BD to open the chat for this creator">Open WhatsApp</Link>
               : <button type="button" className="ad-btn-ghost" onClick={() => phoneAt.current?.focus()}>Add WhatsApp</button>}
             <button type="button" className="ad-btn-ghost on" onClick={() => formAt.current?.scrollIntoView({ behavior: "smooth" })}>Log Contact</button>
           </div>

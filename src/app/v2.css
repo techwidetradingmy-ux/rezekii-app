@@ -1291,3 +1291,14 @@ html[data-wait="1"] .v2-main::after { content: "Loading your Rezekii…"; positi
 .v2-subgroups { margin-left: auto; align-self: center; display: inline-flex; flex-shrink: 0; padding: 3px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); }
 .v2-subwrap .sub-menu .v2-subgroups a { height: 30px; padding: 0 14px; border-radius: 999px; font-size: 12px; font-weight: 800; box-shadow: none; }
 .v2-subwrap .sub-menu .v2-subgroups a.pick { background: var(--text); color: var(--bg); }
+
+.admin-wa-float {
+  position: fixed; z-index: 25; right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%;
+  background: linear-gradient(145deg, #25d366, #00ab63); box-shadow: 0 6px 18px rgba(0, 103, 62, .24);
+}
+.admin-wa-float:focus-visible { outline: 3px solid #006946; outline-offset: 3px; }
+.admin-wa-float:hover { box-shadow: 0 8px 22px rgba(0, 103, 62, .34); }
+@media (max-width: 760px) {
+  .admin-wa-float { width: 54px; height: 54px; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+}

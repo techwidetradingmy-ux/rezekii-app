@@ -18,7 +18,7 @@ import { ACCOUNT_TABS, OPEN_ACCOUNT_MENU, tabFor } from "@/lib/account-tabs";
 import { useSideScroll } from "./side-scroll";
 import { useScrollMemory } from "@/lib/keep";
 import { BetaWait } from "./beta-wait";
-import { ACCOUNT, HOME, MENUS, pageFor, sectionFor, type AppKind, type Section } from "@/lib/menus";
+import { ACCOUNT, ADMIN_WHATSAPP, HOME, MENUS, pageFor, sectionFor, type AppKind, type Section } from "@/lib/menus";
 import { CREATOR, MY_SAMPLES, REFERRAL_REWARD, SELLER } from "@/lib/mock";
 import { useUnreadNotes } from "@/lib/live-notes";
 import { useNoteChime } from "@/lib/note-chime";
@@ -109,7 +109,10 @@ export function Shell({ app, children, banner }: { app: AppKind; children: React
   // Back returns to the same scroll on every page (owner, 29 Oct 2026); open sections come back through useKept.
   useScrollMemory(path);
   const section = sectionFor(app, path);
-  const page = section ? pageFor(section, path) : null;
+  const inWhatsApp = app === "admin" && (path === ADMIN_WHATSAPP || path.startsWith(ADMIN_WHATSAPP + "/"));
+  const page = section && !inWhatsApp ? pageFor(section, path) : null;
+  // WhatsApp belongs to BD, but has no selected sub-menu item.
+  const subPages = section ? groupPages(section, inWhatsApp ? "/admin/affiliate/mine" : page) : [];
   // Each section's tab opens the page she last had open in it (owner, 3 Nov 2026: back from Missions, Publish reopened on its
   // first page). Kept for this visit only.
   const [lastPage, setLastPage] = useState<Record<string, string>>({});
@@ -126,7 +129,7 @@ export function Shell({ app, children, banner }: { app: AppKind; children: React
       return next;
     });
   }, [sectionHref, page]);
-  const tabHref = (href: string) => (section?.href === href ? href : lastPage[href] ?? href);
+  const tabHref = (href: string) => (section?.href === href || lastPage[href] === ADMIN_WHATSAPP ? href : lastPage[href] ?? href);
   // Another account signed in on this device takes over after Sign Out (owner, 4 Nov 2026).
   const signOut = () => endSession({ home: app === "seller" ? "/seller/app" : "/app" });
   const { me, live } = useDemo();
@@ -356,7 +359,7 @@ export function Shell({ app, children, banner }: { app: AppKind; children: React
       {section && section.pages.length > 1 && (
         <div className="v2-subwrap">
           <nav ref={subRef} className="site-wrap sub-menu nv-noscroll" aria-label={t("{section} pages", { section: t(section.label) })}>
-            {groupPages(section, page).map(([href, label]) => (
+            {subPages.map(([href, label]) => (
               <Link key={href} href={href} className={page === href ? "on" : undefined} aria-current={page === href ? "page" : undefined}>
                 {t(label)}<AiSpark label={label} />
               </Link>
@@ -364,7 +367,7 @@ export function Shell({ app, children, banner }: { app: AppKind; children: React
             {section.groups && (
               <span className="v2-subgroups">
                 {section.groups.map((g) => {
-                  const on = groupPages(section, page).includes(section.pages[g.from]);
+                  const on = subPages.includes(section.pages[g.from]);
                   return <Link key={g.label} href={section.pages[g.from][0]} data-group className={on ? "pick" : undefined} aria-current={on ? "true" : undefined}>{t(g.label)}</Link>;
                 })}
               </span>
@@ -391,6 +394,14 @@ export function Shell({ app, children, banner }: { app: AppKind; children: React
       </footer>
       </div>
       </div>
+      {app === "admin" && !inWhatsApp && (
+        <Link href={ADMIN_WHATSAPP} prefetch={false} className="admin-wa-float" aria-label="Open WhatsApp" title="Open WhatsApp">
+          <svg viewBox="0 0 24 24" width="65%" height="65%" fill="white" aria-hidden="true">
+            <path fillRule="evenodd" d="M12 1a11 11 0 1 1-5.3 20.63L1 23.15l1.55-5.62A11 11 0 0 1 12 1Zm0 1.95a9.05 9.05 0 0 0-7.57 14.01l.23.36-.9 3.1 3.21-.85.34.2A9.05 9.05 0 1 0 12 2.95Z" />
+            <path d="M8.1 6.8c.3-.2.65-.2 1-.2.36 0 .52.1.68.49l1.06 2.53c.12.3.08.49-.11.75l-.85 1.05c-.16.18-.16.33-.04.54a8.3 8.3 0 0 0 4.07 3.46c.22.09.37.06.51-.12l1.14-1.4c.19-.24.4-.25.69-.14l2.4 1.15c.3.16.37.24.36.49-.03.86-.4 1.7-1.08 2.13-.95.62-1.94.8-3.46.3-2.6-.85-4.89-2.52-6.59-4.82-1.15-1.53-2.42-4.17.22-6.21Z" />
+          </svg>
+        </Link>
+      )}
       <nav className="nv-bottom" data-app={app} aria-label={t("Main menu (phone)")} style={{ ["--n" as string]: phoneTabs.length + (app === "admin" ? 1 : 0) }}>
         {/* A green pill that slides to the open tab (owner, 28 Oct 2026: make the tab bar easier to see). */}
         {navIndex >= 0 && <span className="nv-ind" aria-hidden="true" style={{ ["--i" as string]: navIndex }} />}
