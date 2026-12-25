@@ -1,6 +1,5 @@
 "use client";
 
-import { Device } from "./wa-device";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
@@ -220,7 +219,6 @@ export function WhatsApp({ data, onOpen }: { data: AffiliateData; onOpen: (id: s
           <h1>Whats<span>App</span></h1>
           <p className="aos-wa-who">{bd.name}</p>
         </div>
-        <Device key={bd.id} bd={bd} sync={!wa ? "Checking..." : !wa.online ? "Offline" : connected ? "Connected" : "Not linked"} />
       </header>
       <div className="aos-wa-bds" role="tablist" aria-label="BD">
         {active.map((b, i) => (
